@@ -23,7 +23,7 @@ Current games: **Five-to-Die** (`/games/five-to-die`, playable), plus stub pages
 - `server.go` — `Game` registry (`defaultGames()`), `newServer(games []Game)` router setup, template rendering, security headers middleware, and `//go:embed templates/*.html static/*`.
 - `server_test.go` — HTTP handler tests using `httptest` (includes `assertNoExternalLinks`, 404/405 checks, static assets, `/healthz`, empty state).
 - `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `five-to-die.html` (Five-to-Die game UI).
-- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, scorecard, and `localStorage` persistence).
+- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, two-player scorecard vs. expectimax CPU, and `localStorage` persistence).
 - `Dockerfile` — Multi-stage build (`golang:1.27-alpine` → `alpine:3.21`), non-root `arcade` user, `PORT=3000`, `HEALTHCHECK` against `/healthz`.
 - `compose.yaml` — Docker Compose config exposing `${ARCADE_PORT:-3000}:3000` with `PORT=3000`.
 - `README.md` — User-facing quick start and overview.

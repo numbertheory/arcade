@@ -124,10 +124,14 @@ func TestFiveToDiePage(t *testing.T) {
 		`id="ftd-dice"`,
 		`id="ftd-held-divider"`,
 		`id="ftd-hold-slots"`,
+		`id="ftd-turn-badge"`,
+		`id="ftd-col-human"`,
+		`id="ftd-col-cpu"`,
 		`id="ftd-roll"`,
 		`id="ftd-upper-rows"`,
 		`id="ftd-lower-rows"`,
-		`id="ftd-grand-total"`,
+		`id="ftd-grand-total-human"`,
+		`id="ftd-grand-total-cpu"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("five-to-die page missing %q", want)

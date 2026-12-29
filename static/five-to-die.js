@@ -26,6 +26,45 @@
   var ALL_CATEGORIES = UPPER_CATEGORIES.concat(LOWER_CATEGORIES);
   var UPPER_KEYS = UPPER_CATEGORIES.map(function (c) { return c.key; });
   var LOWER_KEYS = LOWER_CATEGORIES.map(function (c) { return c.key; });
+  var CAT_BY_KEY = {};
+  var CAT_INDEX = {};
+  ALL_CATEGORIES.forEach(function (c, i) {
+    CAT_BY_KEY[c.key] = c;
+    CAT_INDEX[c.key] = i;
+  });
+
+  // Strong-play baseline remaining expected values and rough standard deviations per open box.
+  var BASE_EV = {
+    ones: 2.1,
+    twos: 4.3,
+    threes: 6.4,
+    fours: 8.7,
+    fives: 11.0,
+    sixes: 13.5,
+    threeOfKind: 21.8,
+    fourOfKind: 13.2,
+    fullHouse: 22.8,
+    smallStraight: 26.8,
+    largeStraight: 32.8,
+    fiveToDie: 17.0,
+    chance: 22.5
+  };
+
+  var BASE_STD = {
+    ones: 1.0,
+    twos: 2.0,
+    threes: 3.0,
+    fours: 4.0,
+    fives: 5.0,
+    sixes: 6.0,
+    threeOfKind: 5.5,
+    fourOfKind: 9.5,
+    fullHouse: 6.5,
+    smallStraight: 8.5,
+    largeStraight: 13.5,
+    fiveToDie: 22.0,
+    chance: 4.2
+  };
 
   var PIP_MAP = {
     1: [[32, 32]],
@@ -44,6 +83,18 @@
     { nx: 0.78, ny: 0.74, rot: -13 }
   ];
 
+  // CPU pacing timings (ms) — deliberate so a human watching can follow every step.
+  var CPU_DELAY = {
+    beforeFirstRoll: 650,
+    afterRoll: 850,
+    holdEach: 270,
+    beforeNextRoll: 580,
+    beforeScore: 950,
+    afterScore: 950
+  };
+
+  /* ---- DOM refs ---- */
+  var trayEl = document.getElementById("ftd-tray");
   var diceEl = document.getElementById("ftd-dice");
   var holdSlotsEl = document.getElementById("ftd-hold-slots");
   var heldDividerEl = document.getElementById("ftd-held-divider");
@@ -51,75 +102,760 @@
   var newGameBtn = document.getElementById("ftd-new-game");
   var playAgainBtn = document.getElementById("ftd-play-again");
   var roundEl = document.getElementById("ftd-round");
-  var scoreTopEl = document.getElementById("ftd-score-top");
+  var scoreHumanTopEl = document.getElementById("ftd-score-human-top");
+  var scoreCpuTopEl = document.getElementById("ftd-score-cpu-top");
   var bestEl = document.getElementById("ftd-best");
+  var turnBadgeEl = document.getElementById("ftd-turn-badge");
   var rollsBadgeEl = document.getElementById("ftd-rolls-badge");
+  var trayHintEl = document.getElementById("ftd-tray-hint");
   var statusEl = document.getElementById("ftd-status");
+  var colHumanEl = document.getElementById("ftd-col-human");
+  var colCpuEl = document.getElementById("ftd-col-cpu");
   var upperRowsEl = document.getElementById("ftd-upper-rows");
   var lowerRowsEl = document.getElementById("ftd-lower-rows");
-  var upperSubtotalEl = document.getElementById("ftd-upper-subtotal");
-  var upperBonusEl = document.getElementById("ftd-upper-bonus");
-  var upperProgressTextEl = document.getElementById("ftd-upper-progress-text");
-  var upperProgressBarEl = document.getElementById("ftd-upper-progress-bar");
-  var lowerSubtotalEl = document.getElementById("ftd-lower-subtotal");
-  var fiveToDieBonusRowEl = document.getElementById("ftd-bonus-five-to-die-row");
-  var fiveToDieBonusCountEl = document.getElementById("ftd-five-to-die-bonus-count");
-  var fiveToDieBonusEl = document.getElementById("ftd-five-to-die-bonus");
-  var grandTotalEl = document.getElementById("ftd-grand-total");
+
+  var upperProgTextHumanEl = document.getElementById("ftd-upper-prog-text-human");
+  var upperProgTextCpuEl = document.getElementById("ftd-upper-prog-text-cpu");
+  var upperProgHumanEl = document.getElementById("ftd-upper-prog-human");
+  var upperProgCpuEl = document.getElementById("ftd-upper-prog-cpu");
+  var upperSubtotalHumanEl = document.getElementById("ftd-upper-subtotal-human");
+  var upperSubtotalCpuEl = document.getElementById("ftd-upper-subtotal-cpu");
+  var upperBonusHumanEl = document.getElementById("ftd-upper-bonus-human");
+  var upperBonusCpuEl = document.getElementById("ftd-upper-bonus-cpu");
+  var ftdBonusHumanEl = document.getElementById("ftd-ftd-bonus-human");
+  var ftdBonusCpuEl = document.getElementById("ftd-ftd-bonus-cpu");
+  var lowerSubtotalHumanEl = document.getElementById("ftd-lower-subtotal-human");
+  var lowerSubtotalCpuEl = document.getElementById("ftd-lower-subtotal-cpu");
+  var grandTotalHumanEl = document.getElementById("ftd-grand-total-human");
+  var grandTotalCpuEl = document.getElementById("ftd-grand-total-cpu");
+
   var gameoverEl = document.getElementById("ftd-gameover");
+  var gameoverTitleEl = document.getElementById("ftd-gameover-title");
   var newBestEl = document.getElementById("ftd-new-best");
-  var finalScoreEl = document.getElementById("ftd-final-score");
+  var finalHumanEl = document.getElementById("ftd-final-human");
+  var finalCpuEl = document.getElementById("ftd-final-cpu");
   var gameoverDetailEl = document.getElementById("ftd-gameover-detail");
 
   if (!diceEl || !rollBtn || !upperRowsEl || !lowerRowsEl) {
     return;
   }
 
-  var state = loadState() || freshState();
-  var bestScore = loadBest();
-  var newBestAchieved = false;
-  var resetArmedTimer = null;
-  var isRolling = false;
-  var rollFinishTimer = null;
-  var faceTimers = [];
-
-  var dieButtons = [];
-  var holdSlotEls = [];
-  var rowButtons = {};
-  var fieldLayout = null;
-
-  var reducedMotionQuery = window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
-
-  function prefersReducedMotion() {
-    return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  /* ---- Core rules helpers ---- */
+  function emptyScores() {
+    var scores = {};
+    ALL_CATEGORIES.forEach(function (c) { scores[c.key] = null; });
+    return scores;
   }
 
+  function freshPlayer() {
+    return { scores: emptyScores(), fiveToDieBonuses: 0 };
+  }
+
+  function counts(dice) {
+    var map = [0, 0, 0, 0, 0, 0, 0];
+    for (var i = 0; i < dice.length; i++) map[dice[i]]++;
+    return map;
+  }
+
+  function sumDice(dice) {
+    var total = 0;
+    for (var i = 0; i < dice.length; i++) total += dice[i];
+    return total;
+  }
+
+  function hasStraightFromCounts(c, length) {
+    var run = 0;
+    for (var face = 1; face <= 6; face++) {
+      if (c[face] > 0) {
+        run++;
+        if (run >= length) return true;
+      } else {
+        run = 0;
+      }
+    }
+    return false;
+  }
+
+  function isFiveToDie(dice) {
+    var first = dice[0];
+    for (var i = 1; i < dice.length; i++) {
+      if (dice[i] !== first) return false;
+    }
+    return true;
+  }
+
+  function calculateScoreFromCounts(key, c, total, jokerActive) {
+    var maxCount = 0;
+    for (var face = 1; face <= 6; face++) {
+      if (c[face] > maxCount) maxCount = c[face];
+    }
+    switch (key) {
+      case "ones": return c[1] * 1;
+      case "twos": return c[2] * 2;
+      case "threes": return c[3] * 3;
+      case "fours": return c[4] * 4;
+      case "fives": return c[5] * 5;
+      case "sixes": return c[6] * 6;
+      case "threeOfKind": return maxCount >= 3 ? total : 0;
+      case "fourOfKind": return maxCount >= 4 ? total : 0;
+      case "fullHouse": {
+        if (jokerActive) return 25;
+        var has3 = false;
+        var has2 = false;
+        for (var f = 1; f <= 6; f++) {
+          if (c[f] === 3) has3 = true;
+          if (c[f] === 2) has2 = true;
+        }
+        return has3 && has2 ? 25 : 0;
+      }
+      case "smallStraight":
+        return jokerActive || hasStraightFromCounts(c, 4) ? 30 : 0;
+      case "largeStraight":
+        return jokerActive || hasStraightFromCounts(c, 5) ? 40 : 0;
+      case "fiveToDie":
+        return maxCount === 5 ? 50 : 0;
+      case "chance":
+        return total;
+      default:
+        return 0;
+    }
+  }
+
+  function calculateScore(key, dice, jokerActive) {
+    return calculateScoreFromCounts(key, counts(dice), sumDice(dice), jokerActive);
+  }
+
+  function getAllowedForPlayer(player, dice, rolled) {
+    var open = {};
+    ALL_CATEGORIES.forEach(function (c) {
+      open[c.key] = player.scores[c.key] === null;
+    });
+
+    if (!rolled || !isFiveToDie(dice) || player.scores.fiveToDie !== 50) {
+      return { allowed: open, jokerActive: false, forcedUpper: null };
+    }
+
+    var matchingUpper = UPPER_KEYS[dice[0] - 1];
+    if (player.scores[matchingUpper] === null) {
+      var onlyMatching = {};
+      ALL_CATEGORIES.forEach(function (c) {
+        onlyMatching[c.key] = c.key === matchingUpper;
+      });
+      return { allowed: onlyMatching, jokerActive: true, forcedUpper: matchingUpper };
+    }
+
+    var anyOpenLower = LOWER_KEYS.some(function (k) {
+      return player.scores[k] === null;
+    });
+
+    var allowed = {};
+    ALL_CATEGORIES.forEach(function (c) {
+      var isLower = LOWER_KEYS.indexOf(c.key) !== -1;
+      allowed[c.key] = anyOpenLower
+        ? (isLower && player.scores[c.key] === null)
+        : (player.scores[c.key] === null);
+    });
+    return { allowed: allowed, jokerActive: true, forcedUpper: null };
+  }
+
+  function roundsScored(player) {
+    var n = 0;
+    for (var i = 0; i < ALL_CATEGORIES.length; i++) {
+      if (player.scores[ALL_CATEGORIES[i].key] !== null) n++;
+    }
+    return n;
+  }
+
+  function computeTotals(player) {
+    var upper = 0;
+    UPPER_KEYS.forEach(function (k) {
+      if (player.scores[k] !== null) upper += player.scores[k];
+    });
+    var upperBonus = upper >= 63 ? 35 : 0;
+
+    var lower = 0;
+    LOWER_KEYS.forEach(function (k) {
+      if (player.scores[k] !== null) lower += player.scores[k];
+    });
+    var fiveToDieBonusPoints = player.fiveToDieBonuses * 100;
+    var grandTotal = upper + upperBonus + lower + fiveToDieBonusPoints;
+
+    return {
+      upper: upper,
+      upperBonus: upperBonus,
+      lower: lower,
+      fiveToDieBonusPoints: fiveToDieBonusPoints,
+      grandTotal: grandTotal
+    };
+  }
+
+  /* ---- Exact 252-hand probability tables for CPU expectimax ---- */
+  var AI_TABLES = buildAITables();
+
+  function buildAITables() {
+    var fact = [1, 1, 2, 6, 24, 120];
+    var hands = []; // 252 canonical hands
+    var handIndexByCode = new Int16Array(7776);
+    handIndexByCode.fill(-1);
+
+    function encode5(d) {
+      return (((((d[0] - 1) * 6 + (d[1] - 1)) * 6 + (d[2] - 1)) * 6 + (d[3] - 1)) * 6 + (d[4] - 1));
+    }
+
+    function genHands(startFace, depth, arr) {
+      if (depth === 5) {
+        var c = counts(arr);
+        var tot = sumDice(arr);
+        var maxC = 0;
+        for (var f = 1; f <= 6; f++) if (c[f] > maxC) maxC = c[f];
+        var raw = new Float32Array(13);
+        var jok = new Float32Array(13);
+        for (var ci = 0; ci < 13; ci++) {
+          var key = ALL_CATEGORIES[ci].key;
+          raw[ci] = calculateScoreFromCounts(key, c, tot, false);
+          jok[ci] = calculateScoreFromCounts(key, c, tot, true);
+        }
+        var idx = hands.length;
+        handIndexByCode[encode5(arr)] = idx;
+        hands.push({
+          dice: arr.slice(),
+          counts: c,
+          sum: tot,
+          isFTD: maxC === 5,
+          raw: raw,
+          jok: jok
+        });
+        return;
+      }
+      for (var face = startFace; face <= 6; face++) {
+        arr[depth] = face;
+        genHands(face, depth + 1, arr);
+      }
+    }
+    genHands(1, 0, [1, 1, 1, 1, 1]);
+
+    // Precompute all unordered outcome multisets of length r = 0..5 with exact probabilities.
+    var outcomesByR = [];
+    for (var r = 0; r <= 5; r++) {
+      var list = [];
+      (function genOut(remLen, startFace, outCounts) {
+        if (remLen === 0) {
+          var denom = 1;
+          for (var f = 1; f <= 6; f++) denom *= fact[outCounts[f]];
+          var ways = fact[r] / denom;
+          list.push({ counts: outCounts.slice(), prob: ways / Math.pow(6, r) });
+          return;
+        }
+        for (var face = startFace; face <= 6; face++) {
+          outCounts[face]++;
+          genOut(remLen - 1, face, outCounts);
+          outCounts[face]--;
+        }
+      })(r, 1, [0, 0, 0, 0, 0, 0, 0]);
+      outcomesByR.push(list);
+    }
+
+    // All 462 unique kept multisets of size 0..5 and exact transition lists to hand indices.
+    var keeps = [];
+    var keepKeyToIdx = Object.create(null);
+
+    function keyFromCounts(c) {
+      return "" + c[1] + c[2] + c[3] + c[4] + c[5] + c[6];
+    }
+
+    function countsToSorted5(c) {
+      var out = [];
+      for (var f = 1; f <= 6; f++) {
+        for (var n = 0; n < c[f]; n++) out.push(f);
+      }
+      return out;
+    }
+
+    for (var k = 0; k <= 5; k++) {
+      (function genKeep(remLen, startFace, kCounts) {
+        if (remLen === 0) {
+          var outs = outcomesByR[5 - k];
+          var transH = new Int16Array(outs.length);
+          var transP = new Float64Array(outs.length);
+          var merged = [0, 0, 0, 0, 0, 0, 0];
+          for (var oi = 0; oi < outs.length; oi++) {
+            var oc = outs[oi].counts;
+            for (var f = 1; f <= 6; f++) merged[f] = kCounts[f] + oc[f];
+            transH[oi] = handIndexByCode[encode5(countsToSorted5(merged))];
+            transP[oi] = outs[oi].prob;
+          }
+          var kIdx = keeps.length;
+          keepKeyToIdx[keyFromCounts(kCounts)] = kIdx;
+          keeps.push({
+            size: k,
+            counts: kCounts.slice(),
+            transH: transH,
+            transP: transP
+          });
+          return;
+        }
+        for (var face = startFace; face <= 6; face++) {
+          kCounts[face]++;
+          genKeep(remLen - 1, face, kCounts);
+          kCounts[face]--;
+        }
+      })(k, 1, [0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    // For each canonical hand, list all unique reachable keep indices (<= 32).
+    var handSubsets = new Array(hands.length);
+    for (var hi = 0; hi < hands.length; hi++) {
+      var hc = hands[hi].counts;
+      var subs = [];
+      (function genSub(face, acc) {
+        if (face > 6) {
+          subs.push(keepKeyToIdx[keyFromCounts(acc)]);
+          return;
+        }
+        for (var n = 0; n <= hc[face]; n++) {
+          acc[face] = n;
+          genSub(face + 1, acc);
+        }
+      })(1, [0, 0, 0, 0, 0, 0, 0]);
+      handSubsets[hi] = subs;
+    }
+
+    return {
+      hands: hands,
+      keeps: keeps,
+      handSubsets: handSubsets,
+      handIndexByCode: handIndexByCode,
+      encode5: encode5
+    };
+  }
+
+  function normCdf(x) {
+    // Fast accurate Abramowitz-Stegun approximation for standard normal CDF.
+    var sign = x < 0 ? -1 : 1;
+    var z = Math.abs(x) / Math.SQRT2;
+    var t = 1 / (1 + 0.3275911 * z);
+    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+    return 0.5 * (1 + sign * y);
+  }
+
+  function estimateRemainingUpper(scores) {
+    var upper = 0;
+    var maxPossible = 0;
+    var expRem = 0;
+    var varRem = 0;
+    for (var i = 0; i < 6; i++) {
+      var c = UPPER_CATEGORIES[i];
+      if (scores[c.key] !== null) {
+        upper += scores[c.key];
+      } else {
+        maxPossible += c.face * 5;
+        // Realistic average when actively contesting the upper bonus (~2.7x–3.0x face).
+        expRem += c.face * (c.face >= 4 ? 2.95 : 2.6);
+        var sd = c.face * 1.2;
+        varRem += sd * sd;
+      }
+    }
+    var bonusEarned = upper >= 63 ? 35 : 0;
+    var deficit = Math.max(0, 63 - upper);
+    var bonusProb = 0;
+    if (upper >= 63) {
+      bonusProb = 1;
+    } else if (deficit > maxPossible) {
+      bonusProb = 0;
+    } else if (varRem === 0) {
+      bonusProb = 0;
+    } else {
+      bonusProb = normCdf((expRem - deficit) / Math.sqrt(varRem));
+    }
+    return {
+      upper: upper,
+      bonusEarned: bonusEarned,
+      bonusProb: bonusProb,
+      expectedBonus: bonusEarned > 0 ? 35 : 35 * bonusProb,
+      varBonus: bonusEarned > 0 ? 0 : (35 * 35 * bonusProb * (1 - bonusProb))
+    };
+  }
+
+  function estimatePlayerProjection(player) {
+    var upperInfo = estimateRemainingUpper(player.scores);
+    var knownLower = player.fiveToDieBonuses * 100;
+    var remCount = 0;
+    var remEV = 0;
+    var remVar = upperInfo.varBonus;
+
+    for (var i = 0; i < ALL_CATEGORIES.length; i++) {
+      var key = ALL_CATEGORIES[i].key;
+      var val = player.scores[key];
+      if (val !== null) {
+        if (LOWER_KEYS.indexOf(key) !== -1) knownLower += val;
+      } else {
+        remCount++;
+      }
+    }
+
+    // Taper hard combo EVs slightly when very few turns remain.
+    var turnFactor = Math.min(1, 0.55 + remCount * 0.045);
+    for (var j = 0; j < ALL_CATEGORIES.length; j++) {
+      var k = ALL_CATEGORIES[j].key;
+      if (player.scores[k] !== null) continue;
+      var ev = BASE_EV[k];
+      if (k === "largeStraight" || k === "fiveToDie" || k === "fourOfKind") {
+        ev *= turnFactor;
+      } else if (k === "smallStraight" || k === "fullHouse") {
+        ev *= Math.min(1, 0.75 + remCount * 0.025);
+      }
+      remEV += ev;
+      var sd = BASE_STD[k];
+      remVar += sd * sd;
+    }
+
+    // Ongoing bonus Five-to-Die upside if player already scored 50.
+    if (player.scores.fiveToDie === 50 && remCount > 0) {
+      var ftdBonusEV = remCount * 4.5;
+      remEV += ftdBonusEV;
+      remVar += remCount * 460;
+    }
+
+    return {
+      total: upperInfo.upper + upperInfo.expectedBonus + knownLower + remEV,
+      std: Math.max(1, Math.sqrt(remVar)),
+      remCount: remCount,
+      knownTotal: upperInfo.upper + upperInfo.bonusEarned + knownLower
+    };
+  }
+
+  function buildAIContext(cpuPlayer, humanPlayer) {
+    var humanProj = estimatePlayerProjection(humanPlayer);
+    var cpuRemCount = ALL_CATEGORIES.length - roundsScored(cpuPlayer);
+    var cpuBaseUpper = estimateRemainingUpper(cpuPlayer.scores);
+
+    var cpuKnownLower = cpuPlayer.fiveToDieBonuses * 100;
+    for (var i = 0; i < LOWER_KEYS.length; i++) {
+      var lv = cpuPlayer.scores[LOWER_KEYS[i]];
+      if (lv !== null) cpuKnownLower += lv;
+    }
+
+    // Exact terminal mode: Round 13, CPU's final category, human's final score is locked!
+    var isFinalTurn = cpuRemCount === 1 && humanProj.remCount === 0;
+    var humanFinal = humanProj.knownTotal;
+
+    // Precompute per-category residual projection (excluding the category being scored right now)
+    // so evaluating each hand takes pure arithmetic!
+    var catMeta = new Array(13);
+    var baseLowerRemEV = 0;
+    var baseLowerRemVar = 0;
+    for (var j = 0; j < LOWER_KEYS.length; j++) {
+      var lk = LOWER_KEYS[j];
+      if (cpuPlayer.scores[lk] !== null) continue;
+      var tf = Math.min(1, 0.55 + Math.max(0, cpuRemCount - 1) * 0.045);
+      var ev = BASE_EV[lk];
+      if (lk === "largeStraight" || lk === "fiveToDie" || lk === "fourOfKind") ev *= tf;
+      else if (lk === "smallStraight" || lk === "fullHouse") ev *= Math.min(1, 0.75 + Math.max(0, cpuRemCount - 1) * 0.025);
+      baseLowerRemEV += ev;
+      baseLowerRemVar += BASE_STD[lk] * BASE_STD[lk];
+    }
+
+    var baseUpperRemEV = 0;
+    var baseUpperRemVar = 0;
+    for (var u = 0; u < 6; u++) {
+      var uk = UPPER_KEYS[u];
+      if (cpuPlayer.scores[uk] !== null) continue;
+      baseUpperRemEV += BASE_EV[uk];
+      baseUpperRemVar += BASE_STD[uk] * BASE_STD[uk];
+    }
+
+    // Weight win-probability stronger in the second half so CPU adapts cleanly to human's board.
+    var winWeight = 0;
+    if (!isFinalTurn) {
+      if (cpuRemCount <= 4) winWeight = 58;
+      else if (cpuRemCount <= 7) winWeight = 36;
+      else if (cpuRemCount <= 10) winWeight = 18;
+      else winWeight = 8;
+    }
+
+    for (var ci = 0; ci < 13; ci++) {
+      var key = ALL_CATEGORIES[ci].key;
+      if (cpuPlayer.scores[key] !== null) {
+        catMeta[ci] = null;
+        continue;
+      }
+      var isUpper = ci < 6;
+      var remAfter = cpuRemCount - 1;
+      var evSelf = BASE_EV[key];
+      if (key === "largeStraight" || key === "fiveToDie" || key === "fourOfKind") {
+        evSelf *= Math.min(1, 0.55 + remAfter * 0.045);
+      } else if (key === "smallStraight" || key === "fullHouse") {
+        evSelf *= Math.min(1, 0.75 + remAfter * 0.025);
+      }
+      var remUpperEV = isUpper ? (baseUpperRemEV - evSelf) : baseUpperRemEV;
+      var remLowerEV = isUpper ? baseLowerRemEV : (baseLowerRemEV - evSelf);
+      var remVar = (isUpper ? (baseUpperRemVar - BASE_STD[key] * BASE_STD[key]) : baseUpperRemVar) +
+        (isUpper ? baseLowerRemVar : (baseLowerRemVar - BASE_STD[key] * BASE_STD[key]));
+      if (remVar < 0) remVar = 0;
+
+      // Upper bonus remaining stats after closing `key`.
+      var maxRemUp = 0;
+      var expRemUp = 0;
+      var varRemUp = 0;
+      for (var uf = 0; uf < 6; uf++) {
+        var uCat = UPPER_CATEGORIES[uf];
+        if (cpuPlayer.scores[uCat.key] !== null || uCat.key === key) continue;
+        maxRemUp += uCat.face * 5;
+        expRemUp += uCat.face * (uCat.face >= 4 ? 2.95 : 2.6);
+        var sdU = uCat.face * 1.2;
+        varRemUp += sdU * sdU;
+      }
+
+      // Slight early protection for Chance so CPU doesn't dump a low roll into it too early.
+      var flexBonus = 0;
+      if (key === "chance" && remAfter >= 5) flexBonus = -2.2;
+
+      catMeta[ci] = {
+        key: key,
+        isUpper: isUpper,
+        remAfter: remAfter,
+        remUpperEV: remUpperEV,
+        remLowerEV: remLowerEV,
+        remVar: remVar,
+        maxRemUp: maxRemUp,
+        expRemUp: expRemUp,
+        stdRemUp: Math.sqrt(varRemUp),
+        flexBonus: flexBonus
+      };
+    }
+
+    return {
+      cpuScores: cpuPlayer.scores,
+      cpuBaseUpper: cpuBaseUpper.upper,
+      cpuKnownLower: cpuKnownLower,
+      cpuHasFTDBonusActive: cpuPlayer.scores.fiveToDie === 50,
+      cpuRemCount: cpuRemCount,
+      humanProj: humanProj,
+      humanFinal: humanFinal,
+      isFinalTurn: isFinalTurn,
+      winWeight: winWeight,
+      catMeta: catMeta
+    };
+  }
+
+  function evaluateCategoryForHand(hand, ci, ctx, bonusFTD) {
+    var meta = ctx.catMeta[ci];
+    if (!meta) return -1e9;
+    var pts = bonusFTD ? hand.jok[ci] : hand.raw[ci];
+    var ftdBonusPts = bonusFTD ? 100 : 0;
+
+    var newUpper = ctx.cpuBaseUpper + (meta.isUpper ? pts : 0);
+    var newLower = ctx.cpuKnownLower + (meta.isUpper ? 0 : pts) + ftdBonusPts;
+    var newUpperBonus = newUpper >= 63 ? 35 : 0;
+
+    if (ctx.isFinalTurn) {
+      var finalScore = newUpper + newUpperBonus + newLower;
+      if (finalScore > ctx.humanFinal) return 100000 + finalScore;
+      if (finalScore === ctx.humanFinal) return 50000 + finalScore;
+      return finalScore;
+    }
+
+    var expBonus = 0;
+    var varBonus = 0;
+    if (newUpper >= 63) {
+      expBonus = 35;
+    } else {
+      var deficit = 63 - newUpper;
+      if (deficit <= meta.maxRemUp && meta.stdRemUp > 0) {
+        var bp = normCdf((meta.expRemUp - deficit) / meta.stdRemUp);
+        expBonus = 35 * bp;
+        varBonus = 35 * 35 * bp * (1 - bp);
+      }
+    }
+
+    // Ongoing bonus Five-to-Die upside if we already hold 50 or just scored 50.
+    var ftdOptionEV = 0;
+    var ftdOptionVar = 0;
+    var hasActive50 = ctx.cpuHasFTDBonusActive || (meta.key === "fiveToDie" && pts === 50);
+    if (hasActive50 && meta.remAfter > 0) {
+      ftdOptionEV = meta.remAfter * 4.5;
+      ftdOptionVar = meta.remAfter * 460;
+    }
+
+    var projCPU = newUpper + expBonus + newLower + meta.remUpperEV + meta.remLowerEV + ftdOptionEV;
+    var cpuStd = Math.sqrt(meta.remVar + varBonus + ftdOptionVar);
+    var combinedStd = Math.max(8, Math.sqrt(cpuStd * cpuStd + ctx.humanProj.std * ctx.humanProj.std));
+    var winProb = normCdf((projCPU - ctx.humanProj.total) / combinedStd);
+
+    // Subtle incentive to avoid throwing away Five-to-Die as 0 early while bonus chance lives.
+    var zeroFTDPenalty = (meta.key === "fiveToDie" && pts === 0 && meta.remAfter >= 2) ? -1.5 : 0;
+
+    return projCPU + ctx.winWeight * winProb + meta.flexBonus + zeroFTDPenalty;
+  }
+
+  function bestCategoryForHand(hand, ctx) {
+    var bonusFTD = hand.isFTD && ctx.cpuHasFTDBonusActive;
+    var bestVal = -1e12;
+    var bestCi = -1;
+
+    if (bonusFTD) {
+      var matchingCi = hand.dice[0] - 1;
+      if (ctx.catMeta[matchingCi]) {
+        return {
+          ci: matchingCi,
+          key: ALL_CATEGORIES[matchingCi].key,
+          value: evaluateCategoryForHand(hand, matchingCi, ctx, true),
+          bonusFTD: true
+        };
+      }
+      var anyLower = false;
+      for (var lc = 6; lc < 13; lc++) {
+        if (ctx.catMeta[lc]) {
+          anyLower = true;
+          var lv = evaluateCategoryForHand(hand, lc, ctx, true);
+          if (lv > bestVal) {
+            bestVal = lv;
+            bestCi = lc;
+          }
+        }
+      }
+      if (anyLower) {
+        return { ci: bestCi, key: ALL_CATEGORIES[bestCi].key, value: bestVal, bonusFTD: true };
+      }
+    }
+
+    for (var ci = 0; ci < 13; ci++) {
+      if (!ctx.catMeta[ci]) continue;
+      var v = evaluateCategoryForHand(hand, ci, ctx, bonusFTD);
+      if (v > bestVal) {
+        bestVal = v;
+        bestCi = ci;
+      }
+    }
+    return {
+      ci: bestCi,
+      key: ALL_CATEGORIES[bestCi].key,
+      value: bestVal,
+      bonusFTD: bonusFTD
+    };
+  }
+
+  /* Returns { action: "score", key, bonusFTD, value } or { action: "hold", mask: [bool*5], value } */
+  function cpuChooseMove(dice, rollsLeft, cpuPlayer, humanPlayer) {
+    var ctx = buildAIContext(cpuPlayer, humanPlayer);
+    var sorted = dice.slice().sort(function (a, b) { return a - b; });
+    var hIdx = AI_TABLES.handIndexByCode[AI_TABLES.encode5(sorted)];
+    var hands = AI_TABLES.hands;
+    var keeps = AI_TABLES.keeps;
+
+    // Terminal value V0[h] for scoring immediately on every canonical hand.
+    var V0 = new Float64Array(hands.length);
+    for (var i = 0; i < hands.length; i++) {
+      V0[i] = bestCategoryForHand(hands[i], ctx).value;
+    }
+
+    var scoreNow = bestCategoryForHand(hands[hIdx], ctx);
+    if (rollsLeft <= 0) {
+      return { action: "score", key: scoreNow.key, bonusFTD: scoreNow.bonusFTD, value: scoreNow.value };
+    }
+
+    // Exact 1-roll expected value E1 for all 462 kept multisets.
+    var E1 = new Float64Array(keeps.length);
+    for (var k = 0; k < keeps.length; k++) {
+      var kp = keeps[k];
+      var sum = 0;
+      var tH = kp.transH;
+      var tP = kp.transP;
+      for (var t = 0; t < tH.length; t++) {
+        sum += tP[t] * V0[tH[t]];
+      }
+      E1[k] = sum;
+    }
+
+    var targetTable = E1;
+    if (rollsLeft >= 2) {
+      // Exact 1-roll-left optimal value V1[h] for all 252 canonical hands.
+      var V1 = new Float64Array(hands.length);
+      for (var hi = 0; hi < hands.length; hi++) {
+        var subs1 = AI_TABLES.handSubsets[hi];
+        var best1 = -1e12;
+        for (var si = 0; si < subs1.length; si++) {
+          var ev1 = E1[subs1[si]];
+          if (ev1 > best1) best1 = ev1;
+        }
+        V1[hi] = best1;
+      }
+
+      // Compute exact E2 only for the <= 32 unique subsets of our current hand.
+      var curSubs = AI_TABLES.handSubsets[hIdx];
+      var bestKeep = -1;
+      var bestVal = -1e12;
+      for (var s = 0; s < curSubs.length; s++) {
+        var ki = curSubs[s];
+        var keepObj = keeps[ki];
+        var ev2 = 0;
+        for (var t2 = 0; t2 < keepObj.transH.length; t2++) {
+          ev2 += keepObj.transP[t2] * V1[keepObj.transH[t2]];
+        }
+        // Tiny tie-breaker preferring keeping all 5 if EV is identical.
+        if (keepObj.size === 5) ev2 += 1e-6;
+        if (ev2 > bestVal) {
+          bestVal = ev2;
+          bestKeep = ki;
+        }
+      }
+      if (keeps[bestKeep].size === 5 || scoreNow.value >= bestVal - 1e-5) {
+        return { action: "score", key: scoreNow.key, bonusFTD: scoreNow.bonusFTD, value: scoreNow.value };
+      }
+      return { action: "hold", mask: keepCountsToMask(dice, keeps[bestKeep].counts), value: bestVal };
+    }
+
+    // rollsLeft === 1
+    var subs = AI_TABLES.handSubsets[hIdx];
+    var bestK1 = -1;
+    var bestV1 = -1e12;
+    for (var s1 = 0; s1 < subs.length; s1++) {
+      var kIdx = subs[s1];
+      var val1 = targetTable[kIdx];
+      if (keeps[kIdx].size === 5) val1 += 1e-6;
+      if (val1 > bestV1) {
+        bestV1 = val1;
+        bestK1 = kIdx;
+      }
+    }
+    if (keeps[bestK1].size === 5 || scoreNow.value >= bestV1 - 1e-5) {
+      return { action: "score", key: scoreNow.key, bonusFTD: scoreNow.bonusFTD, value: scoreNow.value };
+    }
+    return { action: "hold", mask: keepCountsToMask(dice, keeps[bestK1].counts), value: bestV1 };
+  }
+
+  function keepCountsToMask(dice, targetCounts) {
+    var rem = targetCounts.slice();
+    var mask = [false, false, false, false, false];
+    for (var i = 0; i < 5; i++) {
+      var f = dice[i];
+      if (rem[f] > 0) {
+        mask[i] = true;
+        rem[f]--;
+      }
+    }
+    return mask;
+  }
+
+  /* ---- State & persistence ---- */
   function cloneScatter(list) {
     return list.map(function (s) {
       return { nx: s.nx, ny: s.ny, rot: s.rot };
     });
   }
 
-  function emptyScores() {
-    var scores = {};
-    ALL_CATEGORIES.forEach(function (c) {
-      scores[c.key] = null;
-    });
-    return scores;
-  }
-
   function freshState() {
     return {
+      v: 2,
+      turn: "human",
+      human: freshPlayer(),
+      cpu: freshPlayer(),
       dice: [1, 2, 3, 4, 5],
       held: [false, false, false, false, false],
       scatter: cloneScatter(DEFAULT_SCATTER),
       rollsLeft: 3,
       hasRolled: false,
-      scores: emptyScores(),
-      fiveToDieBonuses: 0,
-      lastMessage: "Roll the dice to start round 1."
+      lastMessage: "Your turn \u2014 roll the dice to start round 1."
     };
   }
 
@@ -141,9 +877,7 @@
   }
 
   function loadScatter(raw) {
-    if (!Array.isArray(raw) || raw.length !== 5) {
-      return cloneScatter(DEFAULT_SCATTER);
-    }
+    if (!Array.isArray(raw) || raw.length !== 5) return cloneScatter(DEFAULT_SCATTER);
     var valid = raw.every(function (s) {
       return s &&
         typeof s.nx === "number" && Number.isFinite(s.nx) && s.nx >= 0 && s.nx <= 1 &&
@@ -153,43 +887,48 @@
     return valid ? cloneScatter(raw) : cloneScatter(DEFAULT_SCATTER);
   }
 
+  function cleanPlayer(raw) {
+    if (!raw || !raw.scores || typeof raw.scores !== "object") return null;
+    var scores = emptyScores();
+    ALL_CATEGORIES.forEach(function (c) {
+      var v = raw.scores[c.key];
+      scores[c.key] = Number.isInteger(v) && v >= 0 ? v : null;
+    });
+    var bonuses = Number.isInteger(raw.fiveToDieBonuses) && raw.fiveToDieBonuses >= 0
+      ? raw.fiveToDieBonuses
+      : 0;
+    return { scores: scores, fiveToDieBonuses: bonuses };
+  }
+
   function loadState() {
     try {
       var raw = localStorage.getItem(STATE_KEY);
       if (!raw) return null;
       var data = JSON.parse(raw);
-      if (!data || !Array.isArray(data.dice) || data.dice.length !== 5) return null;
+      if (!data || data.v !== 2) return null;
+      if (!Array.isArray(data.dice) || data.dice.length !== 5) return null;
       if (!Array.isArray(data.held) || data.held.length !== 5) return null;
-      if (!data.scores || typeof data.scores !== "object") return null;
-
+      var human = cleanPlayer(data.human);
+      var cpu = cleanPlayer(data.cpu);
+      if (!human || !cpu) return null;
       var validDice = data.dice.every(function (v) {
         return Number.isInteger(v) && v >= 1 && v <= 6;
       });
       if (!validDice) return null;
-
-      var cleanScores = emptyScores();
-      ALL_CATEGORIES.forEach(function (c) {
-        var v = data.scores[c.key];
-        cleanScores[c.key] = Number.isInteger(v) && v >= 0 ? v : null;
-      });
-
       var rollsLeft = Number.isInteger(data.rollsLeft) && data.rollsLeft >= 0 && data.rollsLeft <= 3
         ? data.rollsLeft
         : 3;
-
       return {
+        v: 2,
+        turn: data.turn === "cpu" ? "cpu" : "human",
+        human: human,
+        cpu: cpu,
         dice: data.dice.slice(),
         held: data.held.map(Boolean),
         scatter: loadScatter(data.scatter),
         rollsLeft: rollsLeft,
         hasRolled: Boolean(data.hasRolled),
-        scores: cleanScores,
-        fiveToDieBonuses: Number.isInteger(data.fiveToDieBonuses) && data.fiveToDieBonuses >= 0
-          ? data.fiveToDieBonuses
-          : 0,
-        lastMessage: typeof data.lastMessage === "string"
-          ? data.lastMessage
-          : "Roll the dice to continue."
+        lastMessage: typeof data.lastMessage === "string" ? data.lastMessage : "Roll the dice to continue."
       };
     } catch (e) {
       return null;
@@ -202,158 +941,55 @@
     } catch (e) {}
   }
 
-  function counts(dice) {
-    var map = [0, 0, 0, 0, 0, 0, 0];
-    for (var i = 0; i < dice.length; i++) {
-      map[dice[i]]++;
-    }
-    return map;
+  var state = loadState() || freshState();
+  var bestScore = loadBest();
+  var newBestAchieved = false;
+  var resetArmedTimer = null;
+  var isRolling = false;
+  var rollFinishTimer = null;
+  var faceTimers = [];
+  var cpuTimers = [];
+  var turnToken = 0;
+  var lastScoredCell = null; // { player: "human"|"cpu", key }
+
+  var dieButtons = [];
+  var holdSlotEls = [];
+  var humanCells = {};
+  var cpuCells = {};
+  var fieldLayout = null;
+
+  var reducedMotionQuery = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+
+  function prefersReducedMotion() {
+    return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
-  function sum(dice) {
-    var total = 0;
-    for (var i = 0; i < dice.length; i++) {
-      total += dice[i];
-    }
-    return total;
+  function isGameOver() {
+    return roundsScored(state.human) >= ALL_CATEGORIES.length &&
+      roundsScored(state.cpu) >= ALL_CATEGORIES.length;
   }
 
-  function hasStraight(dice, length) {
-    var seen = [false, false, false, false, false, false, false];
-    for (var i = 0; i < dice.length; i++) {
-      seen[dice[i]] = true;
-    }
-    var run = 0;
-    for (var face = 1; face <= 6; face++) {
-      if (seen[face]) {
-        run++;
-        if (run >= length) return true;
-      } else {
-        run = 0;
-      }
-    }
-    return false;
+  function scheduleCpu(fn, ms) {
+    var token = turnToken;
+    var t = setTimeout(function () {
+      if (token !== turnToken) return;
+      fn();
+    }, ms);
+    cpuTimers.push(t);
+    return t;
   }
 
-  function isFiveToDie(dice) {
-    var first = dice[0];
-    for (var i = 1; i < dice.length; i++) {
-      if (dice[i] !== first) return false;
+  function clearCpuTimers() {
+    turnToken++;
+    for (var i = 0; i < cpuTimers.length; i++) {
+      clearTimeout(cpuTimers[i]);
     }
-    return true;
+    cpuTimers = [];
   }
 
-  function isBonusFiveToDie() {
-    return state.hasRolled && isFiveToDie(state.dice) && state.scores.fiveToDie === 50;
-  }
-
-  function calculateScore(key, dice, jokerActive) {
-    var c = counts(dice);
-    var total = sum(dice);
-    var maxCount = 0;
-    for (var face = 1; face <= 6; face++) {
-      if (c[face] > maxCount) maxCount = c[face];
-    }
-
-    switch (key) {
-      case "ones": return c[1] * 1;
-      case "twos": return c[2] * 2;
-      case "threes": return c[3] * 3;
-      case "fours": return c[4] * 4;
-      case "fives": return c[5] * 5;
-      case "sixes": return c[6] * 6;
-      case "threeOfKind": return maxCount >= 3 ? total : 0;
-      case "fourOfKind": return maxCount >= 4 ? total : 0;
-      case "fullHouse": {
-        if (jokerActive) return 25;
-        var has3 = false;
-        var has2 = false;
-        for (var f = 1; f <= 6; f++) {
-          if (c[f] === 3) has3 = true;
-          if (c[f] === 2) has2 = true;
-        }
-        return has3 && has2 ? 25 : 0;
-      }
-      case "smallStraight":
-        return jokerActive || hasStraight(dice, 4) ? 30 : 0;
-      case "largeStraight":
-        return jokerActive || hasStraight(dice, 5) ? 40 : 0;
-      case "fiveToDie":
-        return maxCount === 5 ? 50 : 0;
-      case "chance":
-        return total;
-      default:
-        return 0;
-    }
-  }
-
-  function getAllowedCategories() {
-    var open = {};
-    ALL_CATEGORIES.forEach(function (c) {
-      open[c.key] = state.scores[c.key] === null;
-    });
-
-    if (!isBonusFiveToDie()) {
-      return { allowed: open, jokerActive: false, forcedUpper: null };
-    }
-
-    var matchingUpper = UPPER_KEYS[state.dice[0] - 1];
-    if (state.scores[matchingUpper] === null) {
-      var onlyMatching = {};
-      ALL_CATEGORIES.forEach(function (c) {
-        onlyMatching[c.key] = c.key === matchingUpper;
-      });
-      return { allowed: onlyMatching, jokerActive: true, forcedUpper: matchingUpper };
-    }
-
-    var anyOpenLower = LOWER_KEYS.some(function (k) {
-      return state.scores[k] === null;
-    });
-
-    var allowed = {};
-    ALL_CATEGORIES.forEach(function (c) {
-      var isLower = LOWER_KEYS.indexOf(c.key) !== -1;
-      if (anyOpenLower) {
-        allowed[c.key] = isLower && state.scores[c.key] === null;
-      } else {
-        allowed[c.key] = state.scores[c.key] === null;
-      }
-    });
-    return { allowed: allowed, jokerActive: true, forcedUpper: null };
-  }
-
-  function roundsScored() {
-    var n = 0;
-    ALL_CATEGORIES.forEach(function (c) {
-      if (state.scores[c.key] !== null) n++;
-    });
-    return n;
-  }
-
-  function computeTotals() {
-    var upper = 0;
-    UPPER_KEYS.forEach(function (k) {
-      if (state.scores[k] !== null) upper += state.scores[k];
-    });
-    var upperBonus = upper >= 63 ? 35 : 0;
-
-    var lower = 0;
-    LOWER_KEYS.forEach(function (k) {
-      if (state.scores[k] !== null) lower += state.scores[k];
-    });
-    var fiveToDieBonusPoints = state.fiveToDieBonuses * 100;
-    var grandTotal = upper + upperBonus + lower + fiveToDieBonusPoints;
-
-    return {
-      upper: upper,
-      upperBonus: upperBonus,
-      lower: lower,
-      fiveToDieBonusPoints: fiveToDieBonusPoints,
-      grandTotal: grandTotal
-    };
-  }
-
-  /* Field geometry: upper scatter area + dashed line + 5 bottom held slots. */
+  /* ---- Field geometry & animation ---- */
   function measureField() {
     var w = diceEl.clientWidth || 360;
     var h = diceEl.clientHeight || 300;
@@ -369,16 +1005,12 @@
 
     var slots = [];
     for (var i = 0; i < 5; i++) {
-      slots.push({
-        x: rowStartX + i * (dieSize + gap),
-        y: heldY,
-        rot: 0
-      });
+      slots.push({ x: rowStartX + i * (dieSize + gap), y: heldY, rot: 0 });
     }
 
     var throwPadX = Math.max(12, Math.round(dieSize * 0.25));
     var throwPadTop = Math.max(12, Math.round(dieSize * 0.24));
-    var throwPadBottom = 22; // keep rolled dice clearly above the "Held" line label
+    var throwPadBottom = 22;
     var minX = throwPadX;
     var maxX = Math.max(minX, w - throwPadX - dieSize);
     var minY = throwPadTop;
@@ -425,7 +1057,7 @@
 
   function getDieTarget(idx) {
     var layout = fieldLayout || measureField();
-    if (!state.hasRolled || state.held[idx] || roundsScored() >= ALL_CATEGORIES.length) {
+    if (!state.hasRolled || state.held[idx] || isGameOver()) {
       return layout.slots[idx];
     }
     return scatterToPixels(state.scatter[idx], layout);
@@ -433,26 +1065,17 @@
 
   function formatTransform(pos, scale) {
     var tf = "translate3d(" + pos.x + "px, " + pos.y + "px, 0) rotate(" + pos.rot + "deg)";
-    if (typeof scale === "number" && scale !== 1) {
-      tf += " scale(" + scale + ")";
-    }
+    if (typeof scale === "number" && scale !== 1) tf += " scale(" + scale + ")";
     return tf;
   }
 
   function positionDice() {
     for (var i = 0; i < 5; i++) {
       var btn = dieButtons[i];
-      if (btn && btn.style) {
-        btn.style.transform = formatTransform(getDieTarget(i));
-      }
+      if (btn && btn.style) btn.style.transform = formatTransform(getDieTarget(i));
     }
   }
 
-  function randomFloat() {
-    return Math.random();
-  }
-
-  /* Scatter unheld dice inside the throw area without overlapping each other. */
   function generateScatterForIndices(indices) {
     var layout = fieldLayout || measureField();
     var box = layout.throwBox;
@@ -461,7 +1084,6 @@
     var minDist = layout.dieSize * 1.24;
 
     var placed = [];
-    // Keep already-scattered unheld dice as obstacles if any are fixed.
     for (var k = 0; k < 5; k++) {
       if (indices.indexOf(k) === -1 && state.hasRolled && !state.held[k]) {
         placed.push(scatterToPixels(state.scatter[k], layout));
@@ -473,12 +1095,10 @@
     indices.forEach(function (idx, order) {
       var best = null;
       var bestMinDist = -1;
-      var found = false;
 
       for (var attempt = 0; attempt < 90; attempt++) {
-        // Leave slight bias away from exact dead-edge clustering.
-        var nx = 0.04 + randomFloat() * 0.92;
-        var ny = 0.04 + randomFloat() * 0.92;
+        var nx = 0.04 + Math.random() * 0.92;
+        var ny = 0.04 + Math.random() * 0.92;
         var px = box.minX + nx * rangeX;
         var py = box.minY + ny * rangeY;
 
@@ -491,26 +1111,12 @@
         }
 
         if (closest >= minDist) {
-          best = {
-            nx: nx,
-            ny: ny,
-            rot: Math.round((randomFloat() * 34) - 17),
-            x: px,
-            y: py
-          };
-          found = true;
+          best = { nx: nx, ny: ny, rot: Math.round(Math.random() * 34 - 17), x: px, y: py };
           break;
         }
-
         if (closest > bestMinDist) {
           bestMinDist = closest;
-          best = {
-            nx: nx,
-            ny: ny,
-            rot: Math.round((randomFloat() * 34) - 17),
-            x: px,
-            y: py
-          };
+          best = { nx: nx, ny: ny, rot: Math.round(Math.random() * 34 - 17), x: px, y: py };
         }
       }
 
@@ -519,7 +1125,7 @@
         best = {
           nx: fb.nx,
           ny: fb.ny,
-          rot: Math.round((randomFloat() * 28) - 14),
+          rot: Math.round(Math.random() * 28 - 14),
           x: box.minX + fb.nx * rangeX,
           y: box.minY + fb.ny * rangeY
         };
@@ -527,7 +1133,6 @@
 
       state.scatter[idx] = { nx: best.nx, ny: best.ny, rot: best.rot };
       placed.push({ x: best.x, y: best.y });
-      void found;
     });
   }
 
@@ -577,28 +1182,44 @@
 
   function buildRows(list, container) {
     list.forEach(function (cat) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ftd-row";
-      btn.dataset.category = cat.key;
-      btn.innerHTML =
-        '<span class="ftd-row-info">' +
-          '<span class="ftd-row-name">' + cat.name + "</span>" +
-          '<span class="ftd-row-desc">' + cat.desc + "</span>" +
-        "</span>" +
-        '<span class="ftd-row-val">&mdash;</span>';
-      btn.addEventListener("click", function () {
-        scoreCategory(cat.key);
+      var row = document.createElement("div");
+      row.className = "ftd-row";
+      row.dataset.category = cat.key;
+
+      var info = document.createElement("div");
+      info.className = "ftd-row-info";
+      info.innerHTML =
+        '<span class="ftd-row-name">' + cat.name + "</span>" +
+        '<span class="ftd-row-desc">' + cat.desc + "</span>";
+
+      var hCell = document.createElement("button");
+      hCell.type = "button";
+      hCell.className = "ftd-cell ftd-cell-human";
+      hCell.dataset.category = cat.key;
+      hCell.innerHTML = '<span class="ftd-cell-val">&mdash;</span>';
+      hCell.addEventListener("click", function () {
+        scoreHumanCategory(cat.key);
       });
-      container.appendChild(btn);
-      rowButtons[cat.key] = btn;
+
+      var cCell = document.createElement("div");
+      cCell.className = "ftd-cell ftd-cell-cpu";
+      cCell.dataset.category = cat.key;
+      cCell.innerHTML = '<span class="ftd-cell-val">&mdash;</span>';
+
+      row.appendChild(info);
+      row.appendChild(hCell);
+      row.appendChild(cCell);
+      container.appendChild(row);
+
+      humanCells[cat.key] = hCell;
+      cpuCells[cat.key] = cCell;
     });
   }
 
   function randomDie() {
     if (window.crypto && window.crypto.getRandomValues) {
       var buf = new Uint32Array(1);
-      var max = 4294967292; // largest multiple of 6 below 2^32
+      var max = 4294967292;
       do {
         window.crypto.getRandomValues(buf);
       } while (buf[0] >= max);
@@ -629,13 +1250,8 @@
     }
   }
 
-  function rollDice() {
-    if (isRolling || roundsScored() >= ALL_CATEGORIES.length || state.rollsLeft <= 0) {
-      return;
-    }
-    disarmReset();
+  function performRoll(onDone) {
     clearRollTimers();
-
     var layout = fieldLayout || measureField();
     var wasRolled = state.hasRolled;
     var rollingIndices = [];
@@ -644,8 +1260,6 @@
     for (var i = 0; i < 5; i++) {
       if (!wasRolled || !state.held[i]) {
         rollingIndices.push(i);
-        // Launch from the held row behind the line on the first throw,
-        // or lift straight from the die's previous spot on re-rolls.
         var fromPos = wasRolled ? scatterToPixels(state.scatter[i], layout) : layout.slots[i];
         startPositions[i] = { x: fromPos.x, y: fromPos.y, rot: fromPos.rot || 0 };
         state.dice[i] = randomDie();
@@ -656,15 +1270,26 @@
     state.hasRolled = true;
     state.rollsLeft--;
 
-    if (isBonusFiveToDie()) {
-      state.lastMessage = "Bonus Five-to-Die! +100 bonus when you score this turn.";
-    } else if (isFiveToDie(state.dice) && state.scores.fiveToDie === null) {
-      state.lastMessage = "FIVE-TO-DIE! Score it for 50 points.";
+    var activePlayer = state.turn === "cpu" ? state.cpu : state.human;
+    var prefix = state.turn === "cpu" ? "CPU" : "You";
+    if (isFiveToDie(state.dice) && activePlayer.scores.fiveToDie === 50) {
+      state.lastMessage = state.turn === "cpu"
+        ? "CPU rolled a Bonus Five-to-Die! (+100)"
+        : "Bonus Five-to-Die! +100 bonus when you score this turn.";
+    } else if (isFiveToDie(state.dice) && activePlayer.scores.fiveToDie === null) {
+      state.lastMessage = state.turn === "cpu"
+        ? "CPU rolled a FIVE-TO-DIE!"
+        : "FIVE-TO-DIE! Score it for 50 points.";
     } else if (state.rollsLeft === 0) {
-      state.lastMessage = "No rolls left \u2014 pick a category to score.";
+      state.lastMessage = state.turn === "cpu"
+        ? "CPU is out of rolls \u2014 choosing a category\u2026"
+        : "No rolls left \u2014 pick a category to score.";
     } else {
-      state.lastMessage = "Click dice to hold, roll again, or pick a category.";
+      state.lastMessage = state.turn === "cpu"
+        ? "CPU rolled " + state.dice.join(", ") + "."
+        : "Click dice to hold, roll again, or pick a category.";
     }
+    void prefix;
 
     saveState();
 
@@ -675,16 +1300,18 @@
     if (!canAnimate) {
       isRolling = false;
       render();
+      if (onDone) onDone();
       return;
     }
 
     isRolling = true;
     render();
-    animateThrow(rollingIndices, startPositions, layout);
+    animateThrow(rollingIndices, startPositions, layout, onDone);
   }
 
-  function animateThrow(indices, startPositions, layout) {
+  function animateThrow(indices, startPositions, layout, onDone) {
     var maxEnd = 0;
+    var token = turnToken;
 
     indices.forEach(function (idx, order) {
       var btn = dieButtons[idx];
@@ -692,10 +1319,9 @@
       var target = scatterToPixels(state.scatter[idx], layout);
       var delay = order * 34;
       var duration = 430 + (order % 3) * 45;
-      var spinDir = randomFloat() < 0.5 ? -1 : 1;
-      var spin = spinDir * (240 + Math.round(randomFloat() * 180));
+      var spinDir = Math.random() < 0.5 ? -1 : 1;
+      var spin = spinDir * (240 + Math.round(Math.random() * 180));
 
-      // Arc upward slightly beyond the midpoint so the throw feels tossed onto felt.
       var midX = Math.round(start.x + (target.x - start.x) * 0.56);
       var midY = Math.round(Math.min(start.y, target.y) - Math.max(18, layout.dieSize * 0.35));
       if (midY < 4) midY = 4;
@@ -708,22 +1334,10 @@
 
       btn.animate(
         [
-          {
-            transform: formatTransform(start, 1),
-            offset: 0
-          },
-          {
-            transform: formatTransform({ x: midX, y: midY, rot: Math.round(spin * 0.55) }, 1.12),
-            offset: 0.48
-          },
-          {
-            transform: formatTransform({ x: settleX, y: settleY, rot: target.rot + spinDir * 10 }, 0.96),
-            offset: 0.82
-          },
-          {
-            transform: formatTransform(target, 1),
-            offset: 1
-          }
+          { transform: formatTransform(start, 1), offset: 0 },
+          { transform: formatTransform({ x: midX, y: midY, rot: Math.round(spin * 0.55) }, 1.12), offset: 0.48 },
+          { transform: formatTransform({ x: settleX, y: settleY, rot: target.rot + spinDir * 10 }, 0.96), offset: 0.82 },
+          { transform: formatTransform(target, 1), offset: 1 }
         ],
         {
           duration: duration,
@@ -733,18 +1347,18 @@
         }
       );
 
-      // Flash intermediate random pip faces mid-air before revealing the landed face.
       var finalFace = state.dice[idx];
-      var flashes = 3;
-      for (var step = 0; step < flashes; step++) {
+      for (var step = 0; step < 3; step++) {
         (function (b, fDelay) {
           var t = setTimeout(function () {
+            if (token !== turnToken) return;
             setDieFace(b, 1 + Math.floor(Math.random() * 6));
           }, fDelay);
           faceTimers.push(t);
         })(btn, delay + Math.round(duration * (0.14 + step * 0.2)));
       }
       var landFaceTimer = setTimeout(function () {
+        if (token !== turnToken) return;
         setDieFace(btn, finalFace);
       }, delay + Math.round(duration * 0.78));
       faceTimers.push(landFaceTimer);
@@ -755,78 +1369,189 @@
 
     rollFinishTimer = setTimeout(function () {
       rollFinishTimer = null;
+      if (token !== turnToken) return;
       isRolling = false;
       for (var i = 0; i < 5; i++) {
         dieButtons[i].classList.remove("is-rolling");
         setDieFace(dieButtons[i], state.dice[i]);
       }
       render();
+      if (onDone) onDone();
     }, maxEnd + 20);
   }
 
+  /* ---- Human actions ---- */
+  function rollHumanDice() {
+    if (state.turn !== "human" || isRolling || isGameOver() || state.rollsLeft <= 0) return;
+    disarmReset();
+    performRoll(null);
+  }
+
   function toggleHold(idx) {
-    if (isRolling || !state.hasRolled || roundsScored() >= ALL_CATEGORIES.length) {
-      return;
-    }
+    if (state.turn !== "human" || isRolling || !state.hasRolled || isGameOver()) return;
     disarmReset();
     state.held[idx] = !state.held[idx];
     saveState();
     render();
   }
 
-  function scoreCategory(key) {
-    if (isRolling || !state.hasRolled || state.scores[key] !== null) {
-      return;
-    }
-    var rules = getAllowedCategories();
-    if (!rules.allowed[key]) {
-      return;
-    }
+  function scoreHumanCategory(key) {
+    if (state.turn !== "human" || isRolling || !state.hasRolled || state.human.scores[key] !== null) return;
+    var rules = getAllowedForPlayer(state.human, state.dice, true);
+    if (!rules.allowed[key]) return;
     disarmReset();
 
-    var bonusAdded = false;
-    if (rules.jokerActive) {
-      state.fiveToDieBonuses++;
-      bonusAdded = true;
+    var pts = calculateScore(key, state.dice, rules.jokerActive);
+    if (rules.jokerActive) state.human.fiveToDieBonuses++;
+    state.human.scores[key] = pts;
+    lastScoredCell = { player: "human", key: key };
+
+    var msg = "You scored " + pts + " in " + CAT_BY_KEY[key].name;
+    if (rules.jokerActive) msg += " (+100 Five-to-Die bonus)";
+    state.held = [false, false, false, false, false];
+    state.hasRolled = false;
+    state.rollsLeft = 3;
+    state.turn = "cpu";
+    state.lastMessage = msg + ". CPU's turn\u2026";
+
+    saveState();
+    render();
+    startCpuTurn();
+  }
+
+  /* ---- Automatic paced CPU turn ---- */
+  function startCpuTurn() {
+    if (state.turn !== "cpu" || isGameOver()) return;
+    scheduleCpu(function () {
+      if (state.turn !== "cpu" || isGameOver()) return;
+      if (!state.hasRolled) {
+        cpuDoRoll();
+      } else {
+        cpuEvaluateAndAct();
+      }
+    }, CPU_DELAY.beforeFirstRoll);
+  }
+
+  function cpuDoRoll() {
+    if (state.turn !== "cpu" || isGameOver() || state.rollsLeft <= 0) return;
+    state.lastMessage = "CPU rolls\u2026";
+    render();
+    performRoll(function () {
+      scheduleCpu(cpuEvaluateAndAct, CPU_DELAY.afterRoll);
+    });
+  }
+
+  function cpuEvaluateAndAct() {
+    if (state.turn !== "cpu" || isGameOver()) return;
+    var move = cpuChooseMove(state.dice, state.rollsLeft, state.cpu, state.human);
+
+    if (move.action === "score" || state.rollsLeft <= 0) {
+      var chosenKey = move.action === "score"
+        ? move.key
+        : cpuChooseMove(state.dice, 0, state.cpu, state.human).key;
+      var rules = getAllowedForPlayer(state.cpu, state.dice, true);
+      var pts = calculateScore(chosenKey, state.dice, rules.jokerActive);
+      var note = "CPU scores " + pts + " in " + CAT_BY_KEY[chosenKey].name;
+      if (rules.jokerActive) note += " (+100 bonus!)";
+      if (roundsScored(state.cpu) === 12) {
+        var humanTotal = computeTotals(state.human).grandTotal;
+        var cpuFinal = computeTotals(state.cpu).grandTotal + pts + (rules.jokerActive ? 100 : 0);
+        if (cpuFinal > humanTotal && state.cpu.scores[chosenKey] === null) {
+          note += " to take the win";
+        }
+      }
+      state.lastMessage = note + "\u2026";
+      render();
+      scheduleCpu(function () {
+        cpuCommitScore(chosenKey);
+      }, CPU_DELAY.beforeScore);
+      return;
     }
 
+    // Apply hold/release transitions one die at a time so the human can follow every pick.
+    var changes = [];
+    for (var i = 0; i < 5; i++) {
+      if (state.held[i] !== move.mask[i]) {
+        changes.push({ idx: i, hold: move.mask[i] });
+      }
+    }
+
+    var heldFaces = [];
+    for (var f = 0; f < 5; f++) {
+      if (move.mask[f]) heldFaces.push(state.dice[f]);
+    }
+    heldFaces.sort(function (a, b) { return a - b; });
+    state.lastMessage = heldFaces.length > 0
+      ? "CPU holds " + heldFaces.join(", ") + " and rerolls\u2026"
+      : "CPU rerolls all five dice\u2026";
+    render();
+
+    if (changes.length === 0) {
+      scheduleCpu(cpuDoRoll, CPU_DELAY.beforeNextRoll);
+      return;
+    }
+
+    changes.forEach(function (ch, step) {
+      scheduleCpu(function () {
+        state.held[ch.idx] = ch.hold;
+        saveState();
+        render();
+      }, (step + 1) * CPU_DELAY.holdEach);
+    });
+
+    scheduleCpu(cpuDoRoll, changes.length * CPU_DELAY.holdEach + CPU_DELAY.beforeNextRoll);
+  }
+
+  function cpuCommitScore(key) {
+    if (state.turn !== "cpu" || isGameOver()) return;
+    var rules = getAllowedForPlayer(state.cpu, state.dice, true);
     var pts = calculateScore(key, state.dice, rules.jokerActive);
-    state.scores[key] = pts;
+    if (rules.jokerActive) state.cpu.fiveToDieBonuses++;
+    state.cpu.scores[key] = pts;
+    lastScoredCell = { player: "cpu", key: key };
 
-    var cat = ALL_CATEGORIES.filter(function (c) { return c.key === key; })[0];
-    var scored = roundsScored();
+    state.held = [false, false, false, false, false];
+    state.hasRolled = false;
 
-    if (scored >= ALL_CATEGORIES.length) {
-      var totals = computeTotals();
-      if (bestScore === null || totals.grandTotal > bestScore) {
-        bestScore = totals.grandTotal;
+    if (isGameOver()) {
+      var hTotals = computeTotals(state.human);
+      var cTotals = computeTotals(state.cpu);
+      if (bestScore === null || hTotals.grandTotal > bestScore) {
+        bestScore = hTotals.grandTotal;
         newBestAchieved = true;
         saveBest(bestScore);
       } else {
         newBestAchieved = false;
       }
-      state.held = [false, false, false, false, false];
       state.rollsLeft = 0;
-      state.hasRolled = false;
-      state.lastMessage = "Game complete! Final score: " + totals.grandTotal + ".";
-    } else {
-      state.held = [false, false, false, false, false];
-      state.rollsLeft = 3;
-      state.hasRolled = false;
-      var msg = "Scored " + pts + " in " + cat.name;
-      if (bonusAdded) {
-        msg += " (+100 Five-to-Die bonus)";
+      if (hTotals.grandTotal > cTotals.grandTotal) {
+        state.lastMessage = "You win " + hTotals.grandTotal + " to " + cTotals.grandTotal + "!";
+      } else if (cTotals.grandTotal > hTotals.grandTotal) {
+        state.lastMessage = "CPU wins " + cTotals.grandTotal + " to " + hTotals.grandTotal + ".";
+      } else {
+        state.lastMessage = "Tie game at " + hTotals.grandTotal + "!";
       }
-      state.lastMessage = msg + ". Roll for round " + (scored + 1) + ".";
+      saveState();
+      render();
+      return;
     }
+
+    var nextRound = roundsScored(state.human) + 1;
+    var msg = "CPU scored " + pts + " in " + CAT_BY_KEY[key].name;
+    if (rules.jokerActive) msg += " (+100 bonus)";
+    state.rollsLeft = 3;
+    state.turn = "human";
+    state.lastMessage = msg + ". Your turn \u2014 roll for round " + nextRound + ".";
 
     saveState();
     render();
   }
 
   function resetGame() {
+    clearCpuTimers();
     clearRollTimers();
     isRolling = false;
+    lastScoredCell = null;
     disarmReset();
     newBestAchieved = false;
     state = freshState();
@@ -835,7 +1560,8 @@
   }
 
   function handleNewGameClick() {
-    var inProgress = (roundsScored() > 0 || state.hasRolled) && roundsScored() < ALL_CATEGORIES.length;
+    var totalMoves = roundsScored(state.human) + roundsScored(state.cpu);
+    var inProgress = (totalMoves > 0 || state.hasRolled) && !isGameOver();
     if (!inProgress) {
       resetGame();
       return;
@@ -849,15 +1575,33 @@
     resetArmedTimer = setTimeout(disarmReset, 3500);
   }
 
+  /* ---- Render ---- */
   function render() {
-    var scoredCount = roundsScored();
-    var isOver = scoredCount >= ALL_CATEGORIES.length;
-    var totals = computeTotals();
-    var rules = getAllowedCategories();
+    var isOver = isGameOver();
+    var isCpuTurn = !isOver && state.turn === "cpu";
+    var hTotals = computeTotals(state.human);
+    var cTotals = computeTotals(state.cpu);
+    var roundNum = Math.min(13, roundsScored(state.human) + 1);
 
-    roundEl.textContent = isOver ? "Done" : (scoredCount + 1) + " / 13";
-    scoreTopEl.textContent = String(totals.grandTotal);
-    bestEl.textContent = bestScore === null ? "\u2014" : String(bestScore);
+    if (roundEl) roundEl.textContent = isOver ? "Done" : roundNum + " / 13";
+    if (scoreHumanTopEl) scoreHumanTopEl.textContent = String(hTotals.grandTotal);
+    if (scoreCpuTopEl) scoreCpuTopEl.textContent = String(cTotals.grandTotal);
+    if (bestEl) bestEl.textContent = bestScore === null ? "\u2014" : String(bestScore);
+
+    if (trayEl) trayEl.classList.toggle("is-cpu-turn", isCpuTurn);
+    if (turnBadgeEl) {
+      turnBadgeEl.textContent = isOver ? "Finished" : (isCpuTurn ? "CPU's turn" : "Your turn");
+      turnBadgeEl.classList.toggle("is-cpu", isCpuTurn);
+      turnBadgeEl.classList.toggle("is-human", !isCpuTurn);
+    }
+    if (trayHintEl) {
+      trayHintEl.textContent = isOver
+        ? "Final board"
+        : (isCpuTurn ? "Watching CPU play" : "Click dice to hold");
+    }
+
+    if (colHumanEl) colHumanEl.classList.toggle("is-active", !isOver && !isCpuTurn);
+    if (colCpuEl) colCpuEl.classList.toggle("is-active", isCpuTurn);
 
     if (isOver) {
       rollsBadgeEl.textContent = "Game over";
@@ -867,12 +1611,20 @@
       rollsBadgeEl.classList.toggle("is-empty", state.rollsLeft === 0);
     }
 
-    statusEl.textContent = isRolling ? "Rolling\u2026" : state.lastMessage;
-    statusEl.classList.toggle("is-joker", !isRolling && rules.jokerActive);
+    var hRules = getAllowedForPlayer(state.human, state.dice, state.hasRolled && state.turn === "human");
+    var cRules = getAllowedForPlayer(state.cpu, state.dice, state.hasRolled && state.turn === "cpu");
 
-    rollBtn.disabled = isOver || isRolling || state.rollsLeft <= 0;
+    statusEl.textContent = isRolling
+      ? (isCpuTurn ? "CPU rolls\u2026" : "Rolling\u2026")
+      : state.lastMessage;
+    statusEl.classList.toggle("is-joker", !isRolling && (hRules.jokerActive || cRules.jokerActive));
+
+    var canHumanRoll = !isOver && !isCpuTurn && !isRolling && state.rollsLeft > 0;
+    rollBtn.disabled = !canHumanRoll;
     if (isOver) {
       rollBtn.textContent = "Game complete";
+    } else if (isCpuTurn) {
+      rollBtn.textContent = "CPU is playing\u2026";
     } else if (isRolling) {
       rollBtn.textContent = "Rolling\u2026";
     } else if (!state.hasRolled) {
@@ -885,29 +1637,68 @@
 
     for (var i = 0; i < 5; i++) {
       var btn = dieButtons[i];
-      if (!isRolling) {
-        setDieFace(btn, state.dice[i]);
-      }
+      if (!isRolling) setDieFace(btn, state.dice[i]);
       var held = state.hasRolled && state.held[i];
       btn.classList.toggle("is-held", held);
-      btn.disabled = !state.hasRolled || isOver || isRolling;
+      btn.disabled = isCpuTurn || !state.hasRolled || isOver || isRolling;
       btn.setAttribute("aria-pressed", held ? "true" : "false");
       btn.setAttribute(
         "aria-label",
         "Die " + (i + 1) + ", value " + state.dice[i] +
-          (state.hasRolled ? (held ? ", held behind line. Click to release" : ". Click to hold") : "")
+          (state.hasRolled
+            ? (held ? ", held behind line" : (isCpuTurn ? "" : ". Click to hold"))
+            : "")
       );
     }
 
     positionDice();
 
-    // Hide score previews briefly while dice are tumbling so the roll isn't spoiled.
-    var canScore = state.hasRolled && !isOver && !isRolling;
+    renderColumn("human", state.human, humanCells, hRules, !isOver && !isCpuTurn && state.hasRolled && !isRolling);
+    renderColumn("cpu", state.cpu, cpuCells, cRules, !isOver && isCpuTurn && state.hasRolled && !isRolling);
 
+    // Clear the flash flag after applying the animation class once.
+    lastScoredCell = null;
+
+    // Upper progress & summary rows
+    updateProgress(hTotals.upper, upperProgHumanEl, upperProgTextHumanEl);
+    updateProgress(cTotals.upper, upperProgCpuEl, upperProgTextCpuEl);
+
+    setSumCell(upperSubtotalHumanEl, String(hTotals.upper), false);
+    setSumCell(upperSubtotalCpuEl, String(cTotals.upper), false);
+    setSumCell(upperBonusHumanEl, hTotals.upperBonus > 0 ? "+35" : "0", hTotals.upperBonus > 0);
+    setSumCell(upperBonusCpuEl, cTotals.upperBonus > 0 ? "+35" : "0", cTotals.upperBonus > 0);
+    setSumCell(ftdBonusHumanEl, hTotals.fiveToDieBonusPoints > 0 ? "+" + hTotals.fiveToDieBonusPoints : "0", hTotals.fiveToDieBonusPoints > 0);
+    setSumCell(ftdBonusCpuEl, cTotals.fiveToDieBonusPoints > 0 ? "+" + cTotals.fiveToDieBonusPoints : "0", cTotals.fiveToDieBonusPoints > 0);
+    setSumCell(lowerSubtotalHumanEl, String(hTotals.lower + hTotals.fiveToDieBonusPoints), false);
+    setSumCell(lowerSubtotalCpuEl, String(cTotals.lower + cTotals.fiveToDieBonusPoints), false);
+    setSumCell(grandTotalHumanEl, String(hTotals.grandTotal), false);
+    setSumCell(grandTotalCpuEl, String(cTotals.grandTotal), false);
+
+    gameoverEl.hidden = !isOver;
+    if (isOver) {
+      if (gameoverTitleEl) {
+        if (hTotals.grandTotal > cTotals.grandTotal) gameoverTitleEl.textContent = "You win!";
+        else if (cTotals.grandTotal > hTotals.grandTotal) gameoverTitleEl.textContent = "CPU wins";
+        else gameoverTitleEl.textContent = "It\u2019s a tie!";
+      }
+      if (finalHumanEl) finalHumanEl.textContent = String(hTotals.grandTotal);
+      if (finalCpuEl) finalCpuEl.textContent = String(cTotals.grandTotal);
+      if (newBestEl) newBestEl.hidden = !newBestAchieved;
+      if (gameoverDetailEl) {
+        var hPart = "You: " + (hTotals.upperBonus > 0 ? "+35 upper" : "no upper bonus");
+        var cPart = "CPU: " + (cTotals.upperBonus > 0 ? "+35 upper" : "no upper bonus");
+        if (state.human.fiveToDieBonuses > 0) hPart += ", +" + (state.human.fiveToDieBonuses * 100) + " FtD";
+        if (state.cpu.fiveToDieBonuses > 0) cPart += ", +" + (state.cpu.fiveToDieBonuses * 100) + " FtD";
+        gameoverDetailEl.textContent = hPart + " \u2022 " + cPart;
+      }
+    }
+  }
+
+  function renderColumn(who, player, cellMap, rules, showPreviews) {
     var bestPreview = 0;
-    if (canScore) {
+    if (showPreviews) {
       ALL_CATEGORIES.forEach(function (cat) {
-        if (state.scores[cat.key] === null && rules.allowed[cat.key]) {
+        if (player.scores[cat.key] === null && rules.allowed[cat.key]) {
           var p = calculateScore(cat.key, state.dice, rules.jokerActive);
           if (p > bestPreview) bestPreview = p;
         }
@@ -915,79 +1706,65 @@
     }
 
     ALL_CATEGORIES.forEach(function (cat) {
-      var btn = rowButtons[cat.key];
-      var valEl = btn.querySelector(".ftd-row-val");
-      var saved = state.scores[cat.key];
+      var cell = cellMap[cat.key];
+      var valEl = cell.querySelector(".ftd-cell-val");
+      var saved = player.scores[cat.key];
+      var justScored = lastScoredCell && lastScoredCell.player === who && lastScoredCell.key === cat.key;
 
-      btn.classList.remove("is-scored", "is-preview", "is-zero", "is-idle", "is-blocked", "is-best-preview", "is-joker-pick");
+      cell.classList.remove("is-scored", "is-preview", "is-zero", "is-idle", "is-blocked", "is-best-preview", "is-joker-pick");
+      if (justScored) {
+        cell.classList.remove("is-just-scored");
+        void cell.offsetWidth;
+        cell.classList.add("is-just-scored");
+      }
 
       if (saved !== null) {
-        btn.disabled = true;
-        btn.classList.add("is-scored");
+        if (who === "human") cell.disabled = true;
+        cell.classList.add("is-scored");
         valEl.textContent = String(saved);
-        btn.setAttribute("aria-label", cat.name + ", scored " + saved);
-      } else if (canScore) {
+        cell.setAttribute("aria-label", (who === "human" ? "Your " : "CPU ") + cat.name + ", scored " + saved);
+      } else if (showPreviews) {
         if (rules.allowed[cat.key]) {
           var preview = calculateScore(cat.key, state.dice, rules.jokerActive);
-          btn.disabled = false;
-          btn.classList.add("is-preview");
-          if (preview === 0) {
-            btn.classList.add("is-zero");
-          } else if (rules.jokerActive && (cat.key === "fullHouse" || cat.key === "smallStraight" || cat.key === "largeStraight")) {
-            btn.classList.add("is-joker-pick");
-          } else if (preview === bestPreview && bestPreview > 0) {
-            btn.classList.add("is-best-preview");
+          if (who === "human") cell.disabled = false;
+          cell.classList.add("is-preview");
+          if (preview === 0) cell.classList.add("is-zero");
+          else if (rules.jokerActive && (cat.key === "fullHouse" || cat.key === "smallStraight" || cat.key === "largeStraight")) {
+            cell.classList.add("is-joker-pick");
+          } else if (who === "human" && preview === bestPreview && bestPreview > 0) {
+            cell.classList.add("is-best-preview");
           }
           valEl.textContent = preview > 0 ? "+" + preview : "0";
-          btn.setAttribute("aria-label", "Score " + preview + " in " + cat.name);
+          cell.setAttribute("aria-label", (who === "human" ? "Score " : "CPU option ") + preview + " in " + cat.name);
         } else {
-          btn.disabled = true;
-          btn.classList.add("is-blocked");
+          if (who === "human") cell.disabled = true;
+          cell.classList.add("is-blocked");
           valEl.textContent = "\u2014";
-          btn.setAttribute("aria-label", cat.name + " unavailable due to Joker rule");
+          cell.setAttribute("aria-label", cat.name + " unavailable due to Joker rule");
         }
       } else {
-        btn.disabled = true;
-        btn.classList.add("is-idle");
+        if (who === "human") cell.disabled = true;
+        cell.classList.add("is-idle");
         valEl.textContent = "\u2014";
-        btn.setAttribute("aria-label", cat.name + ", roll first to score");
+        cell.setAttribute("aria-label", (who === "human" ? "Your " : "CPU ") + cat.name + ", open");
       }
     });
-
-    // Upper bonus progress
-    var pct = Math.min(100, Math.round((totals.upper / 63) * 100));
-    upperProgressBarEl.style.width = pct + "%";
-    if (totals.upperBonus > 0) {
-      upperProgressTextEl.textContent = totals.upper + " / 63 \u2022 Bonus earned!";
-    } else {
-      upperProgressTextEl.textContent = totals.upper + " / 63 for +35";
-    }
-    upperSubtotalEl.textContent = String(totals.upper);
-    upperBonusEl.textContent = totals.upperBonus > 0 ? "+35" : "0";
-    upperBonusEl.parentElement.classList.toggle("is-earned", totals.upperBonus > 0);
-
-    fiveToDieBonusCountEl.textContent = "(" + state.fiveToDieBonuses + " \u00d7 100)";
-    fiveToDieBonusEl.textContent = totals.fiveToDieBonusPoints > 0 ? "+" + totals.fiveToDieBonusPoints : "0";
-    fiveToDieBonusRowEl.classList.toggle("is-earned", totals.fiveToDieBonusPoints > 0);
-
-    lowerSubtotalEl.textContent = String(totals.lower + totals.fiveToDieBonusPoints);
-    grandTotalEl.textContent = String(totals.grandTotal);
-
-    gameoverEl.hidden = !isOver;
-    if (isOver) {
-      finalScoreEl.textContent = String(totals.grandTotal);
-      newBestEl.hidden = !newBestAchieved;
-      var parts = ["Upper: " + (totals.upper + totals.upperBonus)];
-      if (totals.upperBonus > 0) parts[0] += " (incl. +35 bonus)";
-      parts.push("Lower: " + (totals.lower + totals.fiveToDieBonusPoints));
-      if (state.fiveToDieBonuses > 0) {
-        parts.push(state.fiveToDieBonuses + " Five-to-Die bonus" + (state.fiveToDieBonuses === 1 ? "" : "es"));
-      }
-      gameoverDetailEl.textContent = parts.join(" \u2022 ");
-    }
   }
 
-  rollBtn.addEventListener("click", rollDice);
+  function updateProgress(upper, barEl, textEl) {
+    var pct = Math.min(100, Math.round((upper / 63) * 100));
+    if (barEl && barEl.style) barEl.style.width = pct + "%";
+    if (textEl) textEl.textContent = upper >= 63 ? upper + " \u2713" : upper + "/63";
+  }
+
+  function setSumCell(el, text, earned) {
+    if (!el) return;
+    el.textContent = text;
+    if (el.classList) el.classList.toggle("is-earned", earned);
+  }
+
+  /* ---- Events ---- */
+  rollBtn.addEventListener("click", rollHumanDice);
   if (newGameBtn) newGameBtn.addEventListener("click", handleNewGameClick);
   if (playAgainBtn) playAgainBtn.addEventListener("click", resetGame);
 
@@ -995,9 +1772,10 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (state.turn !== "human" || isRolling || isGameOver()) return;
 
     if (e.key >= "1" && e.key <= "5") {
-      if (!isRolling && state.hasRolled && roundsScored() < ALL_CATEGORIES.length) {
+      if (state.hasRolled) {
         e.preventDefault();
         toggleHold(parseInt(e.key, 10) - 1);
       }
@@ -1005,17 +1783,17 @@
     }
 
     if (e.key === "r" || e.key === "R") {
-      if (!isRolling && roundsScored() < ALL_CATEGORIES.length && state.rollsLeft > 0) {
+      if (state.rollsLeft > 0) {
         e.preventDefault();
-        rollDice();
+        rollHumanDice();
       }
       return;
     }
 
     if (e.key === " " && tag !== "button" && tag !== "a") {
-      if (!isRolling && roundsScored() < ALL_CATEGORIES.length && state.rollsLeft > 0) {
+      if (state.rollsLeft > 0) {
         e.preventDefault();
-        rollDice();
+        rollHumanDice();
       }
     }
   });
@@ -1032,4 +1810,9 @@
   buildBoard();
   applyFieldGeometry();
   render();
+
+  // If the page was reloaded mid-CPU-turn, resume automatically.
+  if (state.turn === "cpu" && !isGameOver()) {
+    startCpuTurn();
+  }
 })();

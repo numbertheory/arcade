@@ -16,9 +16,13 @@
       <span class="ftd-stat-label">Round</span>
       <span id="ftd-round" class="ftd-stat-value">1 / 13</span>
     </div>
-    <div class="ftd-stat">
-      <span class="ftd-stat-label">Score</span>
-      <span id="ftd-score-top" class="ftd-stat-value">0</span>
+    <div class="ftd-stat ftd-stat-human">
+      <span class="ftd-stat-label">You</span>
+      <span id="ftd-score-human-top" class="ftd-stat-value">0</span>
+    </div>
+    <div class="ftd-stat ftd-stat-cpu">
+      <span class="ftd-stat-label">CPU</span>
+      <span id="ftd-score-cpu-top" class="ftd-stat-value">0</span>
     </div>
     <div class="ftd-stat">
       <span class="ftd-stat-label">Best</span>
@@ -28,10 +32,13 @@
 
   <div class="ftd-layout">
     <section class="ftd-stage" aria-label="Dice tray">
-      <div class="ftd-tray">
+      <div id="ftd-tray" class="ftd-tray">
         <div class="ftd-tray-head">
-          <span id="ftd-rolls-badge" class="ftd-rolls-badge">3 rolls left</span>
-          <span class="ftd-tray-hint">Click dice to hold</span>
+          <div class="ftd-tray-badges">
+            <span id="ftd-turn-badge" class="ftd-turn-badge is-human">Your turn</span>
+            <span id="ftd-rolls-badge" class="ftd-rolls-badge">3 rolls left</span>
+          </div>
+          <span id="ftd-tray-hint" class="ftd-tray-hint">Click dice to hold</span>
         </div>
 
         <div id="ftd-dice" class="ftd-field" role="group" aria-label="Five dice">
@@ -42,10 +49,20 @@
 
           <section id="ftd-gameover" class="ftd-gameover" hidden aria-live="polite">
             <div class="ftd-gameover-head">
-              <h2>Game complete</h2>
+              <h2 id="ftd-gameover-title">Game complete</h2>
               <span id="ftd-new-best" class="ftd-new-best" hidden>New best!</span>
             </div>
-            <p class="ftd-gameover-score">Final score: <strong id="ftd-final-score">0</strong></p>
+            <div class="ftd-gameover-scores">
+              <div class="ftd-go-player is-human">
+                <span class="ftd-go-label">You</span>
+                <strong id="ftd-final-human">0</strong>
+              </div>
+              <span class="ftd-go-vs" aria-hidden="true">vs</span>
+              <div class="ftd-go-player is-cpu">
+                <span class="ftd-go-label">CPU</span>
+                <strong id="ftd-final-cpu">0</strong>
+              </div>
+            </div>
             <p id="ftd-gameover-detail" class="ftd-gameover-detail"></p>
             <button id="ftd-play-again" class="ftd-btn ftd-btn-primary" type="button">Play again</button>
           </section>
@@ -60,22 +77,38 @@
     </section>
 
     <section class="ftd-scorecard" aria-label="Scorecard">
+      <div class="ftd-col-head">
+        <span class="ftd-col-title">Category</span>
+        <span id="ftd-col-human" class="ftd-col-player is-human is-active">You</span>
+        <span id="ftd-col-cpu" class="ftd-col-player is-cpu">CPU</span>
+      </div>
+
       <div class="ftd-card-group">
         <div class="ftd-group-head">
           <h2>Upper section</h2>
-          <span id="ftd-upper-progress-text" class="ftd-group-note">0 / 63 for +35</span>
+          <span class="ftd-group-note">63+ &rarr; +35</span>
         </div>
-        <div class="ftd-progress" aria-hidden="true">
-          <div id="ftd-upper-progress-bar" class="ftd-progress-bar"></div>
+        <div class="ftd-progress-grid" aria-hidden="true">
+          <span class="ftd-progress-meta">Upper progress</span>
+          <div class="ftd-progress-cell">
+            <span id="ftd-upper-prog-text-human" class="ftd-prog-text">0/63</span>
+            <div class="ftd-progress"><div id="ftd-upper-prog-human" class="ftd-progress-bar is-human"></div></div>
+          </div>
+          <div class="ftd-progress-cell">
+            <span id="ftd-upper-prog-text-cpu" class="ftd-prog-text">0/63</span>
+            <div class="ftd-progress"><div id="ftd-upper-prog-cpu" class="ftd-progress-bar is-cpu"></div></div>
+          </div>
         </div>
         <div id="ftd-upper-rows" class="ftd-rows"></div>
         <div class="ftd-summary-row">
           <span>Upper subtotal</span>
-          <span id="ftd-upper-subtotal" class="ftd-num">0</span>
+          <span id="ftd-upper-subtotal-human" class="ftd-sum-cell ftd-num">0</span>
+          <span id="ftd-upper-subtotal-cpu" class="ftd-sum-cell ftd-num">0</span>
         </div>
         <div class="ftd-summary-row">
-          <span>Bonus <small>(63+ &rarr; +35)</small></span>
-          <span id="ftd-upper-bonus" class="ftd-num">0</span>
+          <span>Bonus <small>(+35)</small></span>
+          <span id="ftd-upper-bonus-human" class="ftd-sum-cell ftd-num">0</span>
+          <span id="ftd-upper-bonus-cpu" class="ftd-sum-cell ftd-num">0</span>
         </div>
       </div>
 
@@ -85,19 +118,22 @@
           <span class="ftd-group-note">Combos</span>
         </div>
         <div id="ftd-lower-rows" class="ftd-rows"></div>
-        <div id="ftd-bonus-five-to-die-row" class="ftd-summary-row ftd-five-to-die-bonus-row">
-          <span>Five-to-Die bonuses <small id="ftd-five-to-die-bonus-count">(0 &times; 100)</small></span>
-          <span id="ftd-five-to-die-bonus" class="ftd-num">0</span>
+        <div class="ftd-summary-row ftd-five-to-die-bonus-row">
+          <span>Five-to-Die bonuses <small>(+100)</small></span>
+          <span id="ftd-ftd-bonus-human" class="ftd-sum-cell ftd-num">0</span>
+          <span id="ftd-ftd-bonus-cpu" class="ftd-sum-cell ftd-num">0</span>
         </div>
         <div class="ftd-summary-row">
           <span>Lower subtotal</span>
-          <span id="ftd-lower-subtotal" class="ftd-num">0</span>
+          <span id="ftd-lower-subtotal-human" class="ftd-sum-cell ftd-num">0</span>
+          <span id="ftd-lower-subtotal-cpu" class="ftd-sum-cell ftd-num">0</span>
         </div>
       </div>
 
       <div class="ftd-grand-total">
         <span>Grand total</span>
-        <span id="ftd-grand-total" class="ftd-num">0</span>
+        <span id="ftd-grand-total-human" class="ftd-sum-cell ftd-num">0</span>
+        <span id="ftd-grand-total-cpu" class="ftd-sum-cell ftd-num">0</span>
       </div>
     </section>
   </div>
