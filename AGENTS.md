@@ -1,0 +1,63 @@
+# AGENTS.md
+
+Context and conventions for working on this repository.
+
+## Overview
+
+Arcade is a minimal, self-hosted browser game hub for a homelab network. Computers and phones on the local network connect to browse and play self-contained single-page web games.
+
+Current games are stub pages only: **Checkers** (`/games/checkers`), **Four Across** (`/games/four-across`), and **Yahtzee** (`/games/yahtzee`).
+
+## Constraints & Principles
+
+- **No external dependencies at runtime:** Never add external links, CDNs, Google Fonts, analytics, remote images, or download links in HTML, CSS, or JS. Inline SVGs or local embedded assets only.
+- **Minimal Go stack:** Uses Go 1.27 standard library (`net/http.ServeMux`, `html/template`, `embed`). Avoid adding third-party Go packages unless a real need arises that stdlib cannot cover cleanly.
+- **Minimal UI:** Keep pages uncluttered and self-explanatory.
+- **Mobile-friendly:** All pages and games must work on narrow touch viewports (include the viewport meta tag and touch-friendly controls).
+- **Light & dark mode:** Respect `prefers-color-scheme` by default and support the header theme toggle (`data-theme` on `<html>`, persisted in `localStorage` under `arcade-theme`).
+
+## Architecture & Key Files
+
+- `go.mod` — Module `arcade`, Go 1.27, zero dependencies.
+- `main.go` — HTTP server entrypoint with graceful shutdown (`SIGINT`/`SIGTERM`), timeouts, and `PORT` env var handling (default port is `3000`).
+- `server.go` — `Game` registry (`defaultGames()`), `newServer(games []Game)` router setup, template rendering, security headers middleware, and `//go:embed templates/*.html static/*`.
+- `server_test.go` — HTTP handler tests using `httptest` (includes `assertNoExternalLinks`, 404/405 checks, static assets, `/healthz`, empty state).
+- `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle), `index.html` (game list), `game.html` (stub page).
+- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior).
+- `Dockerfile` — Multi-stage build (`golang:1.27-alpine` → `alpine:3.21`), non-root `arcade` user, `PORT=3000`, `HEALTHCHECK` against `/healthz`.
+- `compose.yaml` — Docker Compose config exposing `${ARCADE_PORT:-3000}:3000` with `PORT=3000`.
+- `README.md` — User-facing quick start and overview.
+
+## Routes
+
+- `GET /{$}` — Landing page listing all games from `defaultGames()`. (The `{$}` exact match ensures unknown root paths return 404.)
+- `GET /games/{slug}` — Stub page for any game registered in `defaultGames()`; 404 for unknown slugs.
+- `GET /static/` — Embedded static assets served via `http.FileServerFS`.
+- `GET /healthz` — Returns `200 OK` with `ok\n` (used by Docker healthcheck).
+
+## Adding or Implementing a Game
+
+1. **Register in the game list:** Add a `Game{Slug, Name, Description, Status}` entry to `defaultGames()` in `server.go`. This adds it to the landing page and gives it a stub page at `/games/<slug>`.
+2. **Implement the game:** Register a more specific route on `mux` in `newServer` (for example `GET /games/checkers` or `GET /games/checkers/` for a sub-app with its own assets/API). Go's `ServeMux` automatically prefers the more specific pattern over `GET /games/{slug}`.
+3. **Keep assets embedded:** Put any new templates/static files under `templates/` or `static/` (or add a `//go:embed` directive) so the compiled binary and Docker image remain self-contained.
+4. **Update status & tests:** Update the game's `Status` once playable, keep using the shared theme variables/toggle (or an equivalent compatible scheme), and add handler tests in `server_test.go`.
+
+## Conventions
+
+- All responses pass through `securityHeaders` (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: SAMEORIGIN`).
+- Theme initialization happens synchronously in `<head>` in `templates/layout.html` to prevent a flash of the wrong theme. Keep icon visibility driven by CSS (`data-theme` + `prefers-color-scheme`) rather than JS.
+- Default port is **3000** (`PORT` inside the container / Go app, `ARCADE_PORT` on the host in `compose.yaml`).
+- Keep `README.md` and `AGENTS.md` updated when ports, routes, or workflow commands change.
+
+## Verification Commands
+
+```sh
+# Static checks & tests
+go vet ./... && go test -race -v ./...
+
+# Validate Docker Compose config
+docker compose config
+
+# Build and run with Docker Compose (default port 3000)
+docker compose up -d --build
+```

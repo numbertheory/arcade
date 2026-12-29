@@ -13,7 +13,7 @@ Then open `http://localhost:3000` (or `http://<your-host-ip>:3000` from other de
 To run on a different host port:
 
 ```sh
-ARCADE_PORT=3000 docker compose up -d --build
+ARCADE_PORT=8080 docker compose up -d --build
 ```
 
 ## Local development
