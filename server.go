@@ -35,10 +35,10 @@ func defaultGames() []Game {
 			Status:      "Coming soon",
 		},
 		{
-			Slug:        "yahtzee",
-			Name:        "Yahtzee",
+			Slug:        "five-to-die",
+			Name:        "Five-to-Die",
 			Description: "Roll five dice to fill the scorecard.",
-			Status:      "Coming soon",
+			Status:      "Playable",
 		},
 	}
 }
@@ -52,6 +52,7 @@ type pageData struct {
 func newServer(games []Game) http.Handler {
 	indexTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/index.html"))
 	gameTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/game.html"))
+	fiveToDieTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/five-to-die.html"))
 
 	gamesCopy := append([]Game(nil), games...)
 	gameBySlug := make(map[string]Game, len(gamesCopy))
@@ -81,7 +82,20 @@ func newServer(games []Game) http.Handler {
 		})
 	})
 
-	// Game pages. When a game is implemented with custom routes or its own
+	// Implemented games take precedence over the generic /games/{slug} stub route.
+	mux.HandleFunc("GET /games/five-to-die", func(w http.ResponseWriter, r *http.Request) {
+		game, ok := gameBySlug["five-to-die"]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, fiveToDieTmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
+	// Game stub pages. When a game is implemented with custom routes or its own
 	// single-page app handler, register a more specific pattern on mux
 	// (e.g. "GET /games/checkers") and ServeMux will route it directly there.
 	mux.HandleFunc("GET /games/{slug}", func(w http.ResponseWriter, r *http.Request) {

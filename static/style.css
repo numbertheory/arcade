@@ -209,6 +209,23 @@ h1 {
   font-weight: 500;
 }
 
+.game-status-playable {
+  background: rgba(36, 89, 67, 0.12);
+  color: #1f5c43;
+}
+
+:root[data-theme="dark"] .game-status-playable {
+  background: rgba(92, 184, 138, 0.16);
+  color: #7bd3a7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .game-status-playable {
+    background: rgba(92, 184, 138, 0.16);
+    color: #7bd3a7;
+  }
+}
+
 .empty {
   color: var(--muted);
 }

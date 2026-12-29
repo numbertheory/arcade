@@ -51,6 +51,7 @@ func TestLandingPage(t *testing.T) {
 		`id="theme-toggle"`,
 		`/static/style.css`,
 		`/static/theme.js`,
+		`game-status-playable`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("landing page missing %q", want)
@@ -64,6 +65,9 @@ func TestGameStubPages(t *testing.T) {
 	h := newServer(defaultGames())
 
 	for _, g := range defaultGames() {
+		if g.Status == "Playable" {
+			continue
+		}
 		t.Run(g.Slug, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/games/"+g.Slug, nil)
 			rec := httptest.NewRecorder()
@@ -93,6 +97,50 @@ func TestGameStubPages(t *testing.T) {
 	}
 }
 
+func TestFiveToDiePage(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/games/five-to-die", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/five-to-die status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+
+	body := rec.Body.String()
+	for _, want := range []string{
+		`Five-to-Die`,
+		`href="/"`,
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/five-to-die.css`,
+		`/static/five-to-die.js`,
+		`id="ftd-dice"`,
+		`id="ftd-held-divider"`,
+		`id="ftd-hold-slots"`,
+		`id="ftd-roll"`,
+		`id="ftd-upper-rows"`,
+		`id="ftd-lower-rows"`,
+		`id="ftd-grand-total"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("five-to-die page missing %q", want)
+		}
+	}
+
+	if strings.Contains(body, "hasn't been built yet") || strings.Contains(body, "hasn&#39;t been built yet") {
+		t.Errorf("five-to-die page should not render stub placeholder text")
+	}
+
+	assertNoExternalLinks(t, body)
+}
+
 func TestUnknownRoutesReturn404(t *testing.T) {
 	h := newServer(defaultGames())
 
@@ -112,7 +160,7 @@ func TestUnknownRoutesReturn404(t *testing.T) {
 func TestMethodNotAllowed(t *testing.T) {
 	h := newServer(defaultGames())
 
-	for _, path := range []string{"/", "/games/checkers", "/healthz"} {
+	for _, path := range []string{"/", "/games/checkers", "/games/five-to-die", "/healthz"} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			rec := httptest.NewRecorder()
@@ -159,6 +207,43 @@ func TestStaticAssets(t *testing.T) {
 		if !strings.Contains(body, "arcade-theme") {
 			t.Errorf("theme.js missing storage key")
 		}
+	})
+
+	t.Run("five-to-die.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/five-to-die.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`, "--ftd-felt"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("five-to-die.css missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("five-to-die.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/five-to-die.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"arcade-five-to-die-state", "arcade-five-to-die-best"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("five-to-die.js missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
 	})
 }
 

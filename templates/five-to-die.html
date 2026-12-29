@@ -1,0 +1,105 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/five-to-die.css">
+  <script src="/static/five-to-die.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="five-to-die-page">
+  <div class="ftd-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <h1 class="ftd-title">Five-to-Die</h1>
+    <button id="ftd-new-game" class="ftd-btn ftd-btn-ghost" type="button">New game</button>
+  </div>
+
+  <div class="ftd-stats" aria-label="Game summary">
+    <div class="ftd-stat">
+      <span class="ftd-stat-label">Round</span>
+      <span id="ftd-round" class="ftd-stat-value">1 / 13</span>
+    </div>
+    <div class="ftd-stat">
+      <span class="ftd-stat-label">Score</span>
+      <span id="ftd-score-top" class="ftd-stat-value">0</span>
+    </div>
+    <div class="ftd-stat">
+      <span class="ftd-stat-label">Best</span>
+      <span id="ftd-best" class="ftd-stat-value">&mdash;</span>
+    </div>
+  </div>
+
+  <div class="ftd-layout">
+    <section class="ftd-stage" aria-label="Dice tray">
+      <div class="ftd-tray">
+        <div class="ftd-tray-head">
+          <span id="ftd-rolls-badge" class="ftd-rolls-badge">3 rolls left</span>
+          <span class="ftd-tray-hint">Click dice to hold</span>
+        </div>
+
+        <div id="ftd-dice" class="ftd-field" role="group" aria-label="Five dice">
+          <div id="ftd-held-divider" class="ftd-held-divider" aria-hidden="true">
+            <span class="ftd-held-divider-label">Held</span>
+          </div>
+          <div id="ftd-hold-slots" class="ftd-hold-slots" aria-hidden="true"></div>
+
+          <section id="ftd-gameover" class="ftd-gameover" hidden aria-live="polite">
+            <div class="ftd-gameover-head">
+              <h2>Game complete</h2>
+              <span id="ftd-new-best" class="ftd-new-best" hidden>New best!</span>
+            </div>
+            <p class="ftd-gameover-score">Final score: <strong id="ftd-final-score">0</strong></p>
+            <p id="ftd-gameover-detail" class="ftd-gameover-detail"></p>
+            <button id="ftd-play-again" class="ftd-btn ftd-btn-primary" type="button">Play again</button>
+          </section>
+        </div>
+
+        <p id="ftd-status" class="ftd-status" aria-live="polite">Roll the dice to start round 1.</p>
+
+        <button id="ftd-roll" class="ftd-btn ftd-btn-primary" type="button">Roll dice</button>
+
+        <p class="ftd-kbd-hint">Keys: <kbd>Space</kbd> or <kbd>R</kbd> roll &middot; <kbd>1</kbd>&ndash;<kbd>5</kbd> hold</p>
+      </div>
+    </section>
+
+    <section class="ftd-scorecard" aria-label="Scorecard">
+      <div class="ftd-card-group">
+        <div class="ftd-group-head">
+          <h2>Upper section</h2>
+          <span id="ftd-upper-progress-text" class="ftd-group-note">0 / 63 for +35</span>
+        </div>
+        <div class="ftd-progress" aria-hidden="true">
+          <div id="ftd-upper-progress-bar" class="ftd-progress-bar"></div>
+        </div>
+        <div id="ftd-upper-rows" class="ftd-rows"></div>
+        <div class="ftd-summary-row">
+          <span>Upper subtotal</span>
+          <span id="ftd-upper-subtotal" class="ftd-num">0</span>
+        </div>
+        <div class="ftd-summary-row">
+          <span>Bonus <small>(63+ &rarr; +35)</small></span>
+          <span id="ftd-upper-bonus" class="ftd-num">0</span>
+        </div>
+      </div>
+
+      <div class="ftd-card-group">
+        <div class="ftd-group-head">
+          <h2>Lower section</h2>
+          <span class="ftd-group-note">Combos</span>
+        </div>
+        <div id="ftd-lower-rows" class="ftd-rows"></div>
+        <div id="ftd-bonus-five-to-die-row" class="ftd-summary-row ftd-five-to-die-bonus-row">
+          <span>Five-to-Die bonuses <small id="ftd-five-to-die-bonus-count">(0 &times; 100)</small></span>
+          <span id="ftd-five-to-die-bonus" class="ftd-num">0</span>
+        </div>
+        <div class="ftd-summary-row">
+          <span>Lower subtotal</span>
+          <span id="ftd-lower-subtotal" class="ftd-num">0</span>
+        </div>
+      </div>
+
+      <div class="ftd-grand-total">
+        <span>Grand total</span>
+        <span id="ftd-grand-total" class="ftd-num">0</span>
+      </div>
+    </section>
+  </div>
+</div>
+{{end}}

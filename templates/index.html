@@ -10,7 +10,7 @@
     <a class="game-card" href="/games/{{.Slug}}">
       <span class="game-title">{{.Name}}</span>
       <span class="game-desc">{{.Description}}</span>
-      <span class="game-status">{{.Status}}</span>
+      <span class="game-status{{if eq .Status "Playable"}} game-status-playable{{end}}">{{.Status}}</span>
     </a>
   </li>
   {{else}}

@@ -36,6 +36,7 @@ go test -v ./...
 ## Endpoints
 
 - `GET /` — Landing page listing all games
-- `GET /games/{slug}` — Game page (currently stub pages for `checkers`, `four-across`, `yahtzee`)
+- `GET /games/five-to-die` — Playable Five-to-Die game (solo with local high score & auto-save)
+- `GET /games/{slug}` — Game stub page (currently `checkers`, `four-across`)
 - `GET /static/*` — Embedded CSS and JS assets
 - `GET /healthz` — Health check endpoint returning `200 ok`
