@@ -1,0 +1,20 @@
+{{define "content"}}
+<section class="intro">
+  <h1>Games</h1>
+  <p class="subtitle">Pick a game to play in your browser.</p>
+</section>
+
+<ul class="game-list">
+  {{range .Games}}
+  <li>
+    <a class="game-card" href="/games/{{.Slug}}">
+      <span class="game-title">{{.Name}}</span>
+      <span class="game-desc">{{.Description}}</span>
+      <span class="game-status">{{.Status}}</span>
+    </a>
+  </li>
+  {{else}}
+  <li class="empty">No games yet.</li>
+  {{end}}
+</ul>
+{{end}}

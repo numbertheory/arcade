@@ -1,0 +1,121 @@
+package main
+
+import (
+	"bytes"
+	"embed"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+)
+
+//go:embed templates/*.html static/*
+var content embed.FS
+
+// Game describes a single-page browser game hosted on the arcade.
+type Game struct {
+	Slug        string
+	Name        string
+	Description string
+	Status      string
+}
+
+func defaultGames() []Game {
+	return []Game{
+		{
+			Slug:        "checkers",
+			Name:        "Checkers",
+			Description: "Classic two-player board game.",
+			Status:      "Coming soon",
+		},
+		{
+			Slug:        "four-across",
+			Name:        "Four Across",
+			Description: "Drop discs and line up four in a row.",
+			Status:      "Coming soon",
+		},
+		{
+			Slug:        "yahtzee",
+			Name:        "Yahtzee",
+			Description: "Roll five dice to fill the scorecard.",
+			Status:      "Coming soon",
+		},
+	}
+}
+
+type pageData struct {
+	Title string
+	Games []Game
+	Game  Game
+}
+
+func newServer(games []Game) http.Handler {
+	indexTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/index.html"))
+	gameTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/game.html"))
+
+	gamesCopy := append([]Game(nil), games...)
+	gameBySlug := make(map[string]Game, len(gamesCopy))
+	for _, g := range gamesCopy {
+		gameBySlug[g.Slug] = g
+	}
+
+	staticFS, err := fs.Sub(content, "static")
+	if err != nil {
+		log.Fatalf("failed to load embedded static assets: %v", err)
+	}
+
+	mux := http.NewServeMux()
+
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
+
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok\n"))
+	})
+
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		renderTemplate(w, indexTmpl, pageData{
+			Title: "Arcade",
+			Games: gamesCopy,
+		})
+	})
+
+	// Game pages. When a game is implemented with custom routes or its own
+	// single-page app handler, register a more specific pattern on mux
+	// (e.g. "GET /games/checkers") and ServeMux will route it directly there.
+	mux.HandleFunc("GET /games/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		slug := r.PathValue("slug")
+		game, ok := gameBySlug[slug]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, gameTmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
+	return securityHeaders(mux)
+}
+
+func renderTemplate(w http.ResponseWriter, tmpl *template.Template, data pageData) {
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, "layout", data); err != nil {
+		log.Printf("template render error: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = buf.WriteTo(w)
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		next.ServeHTTP(w, r)
+	})
+}

@@ -1,0 +1,9 @@
+services:
+  arcade:
+    build: .
+    container_name: arcade
+    restart: unless-stopped
+    ports:
+      - "${ARCADE_PORT:-3000}:3000"
+    environment:
+      PORT: "3000"

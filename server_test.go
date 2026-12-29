@@ -1,0 +1,191 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func assertNoExternalLinks(t *testing.T, body string) {
+	t.Helper()
+	for _, needle := range []string{"http://", "https://"} {
+		if strings.Contains(body, needle) {
+			t.Errorf("expected no external URL (%q) in response body", needle)
+		}
+	}
+}
+
+func TestLandingPage(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := rec.Header().Get("Referrer-Policy"); got != "no-referrer" {
+		t.Errorf("Referrer-Policy = %q, want no-referrer", got)
+	}
+
+	body := rec.Body.String()
+	for _, g := range defaultGames() {
+		if !strings.Contains(body, g.Name) {
+			t.Errorf("landing page missing game name %q", g.Name)
+		}
+		wantHref := `href="/games/` + g.Slug + `"`
+		if !strings.Contains(body, wantHref) {
+			t.Errorf("landing page missing link %s", wantHref)
+		}
+	}
+
+	for _, want := range []string{
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/style.css`,
+		`/static/theme.js`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("landing page missing %q", want)
+		}
+	}
+
+	assertNoExternalLinks(t, body)
+}
+
+func TestGameStubPages(t *testing.T) {
+	h := newServer(defaultGames())
+
+	for _, g := range defaultGames() {
+		t.Run(g.Slug, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/games/"+g.Slug, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /games/%s status = %d, want %d", g.Slug, rec.Code, http.StatusOK)
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, g.Name) {
+				t.Errorf("stub page missing game name %q", g.Name)
+			}
+			if !strings.Contains(body, g.Description) {
+				t.Errorf("stub page missing game description %q", g.Description)
+			}
+			if !strings.Contains(body, `href="/"`) {
+				t.Errorf("stub page missing back link to /")
+			}
+			if !strings.Contains(body, `id="theme-toggle"`) {
+				t.Errorf("stub page missing theme toggle")
+			}
+			if !strings.Contains(body, "hasn't been built yet") && !strings.Contains(body, "hasn&#39;t been built yet") {
+				t.Errorf("stub page missing placeholder notice")
+			}
+			assertNoExternalLinks(t, body)
+		})
+	}
+}
+
+func TestUnknownRoutesReturn404(t *testing.T) {
+	h := newServer(defaultGames())
+
+	for _, path := range []string{"/games/nonexistent", "/games/", "/missing"} {
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("GET %s status = %d, want %d", path, rec.Code, http.StatusNotFound)
+			}
+		})
+	}
+}
+
+func TestMethodNotAllowed(t *testing.T) {
+	h := newServer(defaultGames())
+
+	for _, path := range []string{"/", "/games/checkers", "/healthz"} {
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, path, nil)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusMethodNotAllowed {
+				t.Errorf("POST %s status = %d, want %d", path, rec.Code, http.StatusMethodNotAllowed)
+			}
+		})
+	}
+}
+
+func TestStaticAssets(t *testing.T) {
+	h := newServer(defaultGames())
+
+	t.Run("style.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/style.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`} {
+			if !strings.Contains(body, want) {
+				t.Errorf("style.css missing %q", want)
+			}
+		}
+	})
+
+	t.Run("theme.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/theme.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "arcade-theme") {
+			t.Errorf("theme.js missing storage key")
+		}
+	})
+}
+
+func TestHealthz(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /healthz status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got := rec.Body.String(); got != "ok\n" {
+		t.Errorf("body = %q, want %q", got, "ok\n")
+	}
+}
+
+func TestEmptyGameList(t *testing.T) {
+	h := newServer(nil)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), "No games yet.") {
+		t.Errorf("expected empty state message on landing page")
+	}
+}
