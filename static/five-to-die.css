@@ -484,23 +484,23 @@
   color: var(--ftd-warn);
 }
 
-/* Game Over card floats cleanly inside the upper throw field. */
+.ftd-tray.is-game-over .ftd-tray-head,
+.ftd-tray.is-game-over .ftd-field,
+.ftd-tray.is-game-over .ftd-status,
+.ftd-tray.is-game-over #ftd-roll,
+.ftd-tray.is-game-over .ftd-kbd-hint {
+  display: none;
+}
+
+/* Game Over view replaces the tray contents cleanly without overlapping. */
 .ftd-gameover {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 34%;
-  transform: translateY(-50%);
-  z-index: 6;
-  background: var(--surface);
-  color: var(--text);
-  border: 2px solid var(--ftd-gold);
-  border-radius: 14px;
-  padding: 1.15rem 1.25rem;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 0.5rem 0.15rem;
+  color: var(--ftd-felt-text);
 }
 
 .ftd-gameover[hidden] {
@@ -510,21 +510,25 @@
 .ftd-gameover-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
 }
 
 .ftd-gameover h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.015em;
+  color: var(--ftd-felt-text);
 }
 
 .ftd-new-best {
-  padding: 0.18rem 0.55rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: var(--ftd-gold-soft);
-  color: var(--ftd-gold);
-  font-size: 0.76rem;
+  background: rgba(230, 172, 62, 0.22);
+  border: 1px solid rgba(230, 172, 62, 0.45);
+  color: #fde39d;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -532,10 +536,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 10px;
-  background: var(--surface-alt);
+  gap: 1.25rem;
+  padding: 1rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .ftd-go-player {
@@ -550,32 +555,33 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--muted);
+  color: var(--ftd-felt-muted);
 }
 
 .ftd-go-player strong {
-  font-size: 1.45rem;
+  font-size: 2rem;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
 .ftd-go-player.is-human strong {
-  color: var(--ftd-accent);
+  color: #8ee5ba;
 }
 
 .ftd-go-player.is-cpu strong {
-  color: var(--ftd-cpu);
+  color: #a9c5f5;
 }
 
 .ftd-go-vs {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ftd-felt-muted);
 }
 
 .ftd-gameover-detail {
-  margin: 0 0 0.35rem;
-  font-size: 0.84rem;
-  color: var(--muted);
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ftd-felt-muted);
   text-align: center;
 }
 

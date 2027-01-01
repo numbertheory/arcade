@@ -1557,6 +1557,7 @@
     state = freshState();
     saveState();
     render();
+    applyFieldGeometry();
   }
 
   function handleNewGameClick() {
@@ -1588,7 +1589,10 @@
     if (scoreCpuTopEl) scoreCpuTopEl.textContent = String(cTotals.grandTotal);
     if (bestEl) bestEl.textContent = bestScore === null ? "\u2014" : String(bestScore);
 
-    if (trayEl) trayEl.classList.toggle("is-cpu-turn", isCpuTurn);
+    if (trayEl) {
+      trayEl.classList.toggle("is-cpu-turn", isCpuTurn);
+      trayEl.classList.toggle("is-game-over", isOver);
+    }
     if (turnBadgeEl) {
       turnBadgeEl.textContent = isOver ? "Finished" : (isCpuTurn ? "CPU's turn" : "Your turn");
       turnBadgeEl.classList.toggle("is-cpu", isCpuTurn);
