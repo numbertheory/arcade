@@ -1,0 +1,124 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/four-across.css">
+  <script src="/static/four-across.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="four-across-page">
+  <div class="fa-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <h1 class="fa-title">Four Across</h1>
+    <div class="fa-topbar-actions">
+      <button id="fa-rules-btn" class="fa-btn fa-btn-ghost" type="button" aria-haspopup="dialog" aria-controls="fa-rules-modal">Rules</button>
+      <button id="fa-new-game" class="fa-btn fa-btn-ghost" type="button">New game</button>
+    </div>
+  </div>
+
+  <div class="fa-stats" aria-label="Game summary">
+    <div class="fa-stat">
+      <span class="fa-stat-label">Turn</span>
+      <span id="fa-turn" class="fa-stat-value">Red</span>
+    </div>
+    <div id="fa-stat-human" class="fa-stat fa-stat-human is-red">
+      <span class="fa-stat-label">You</span>
+      <span id="fa-discs-human" class="fa-stat-value">0</span>
+    </div>
+    <div id="fa-stat-cpu" class="fa-stat fa-stat-cpu is-yellow">
+      <span class="fa-stat-label">CPU</span>
+      <span id="fa-discs-cpu" class="fa-stat-value">0</span>
+    </div>
+    <div class="fa-stat">
+      <span class="fa-stat-label">W-L-D</span>
+      <span id="fa-record" class="fa-stat-value">0-0-0</span>
+    </div>
+  </div>
+
+  <div class="fa-layout">
+    <section class="fa-stage" aria-label="Four Across board">
+      <div class="fa-tray">
+        <div class="fa-tray-head">
+          <span id="fa-turn-badge" class="fa-turn-badge is-human">Your turn</span>
+          <span id="fa-hint" class="fa-tray-hint">Tap a column to drop</span>
+        </div>
+
+        <div class="fa-board-frame">
+          <div id="fa-preview-row" class="fa-preview-row" aria-hidden="true"></div>
+          <div id="fa-board-wrap" class="fa-board-wrap">
+            <div id="fa-board" class="fa-board" role="grid" aria-label="7 by 6 Four Across board"></div>
+            <div id="fa-anim-layer" class="fa-anim-layer" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p id="fa-status" class="fa-status" aria-live="polite">Red moves first. Drop a disc in any column.</p>
+
+        <section id="fa-gameover" class="fa-gameover" hidden aria-live="polite">
+          <div class="fa-gameover-text">
+            <h2 id="fa-gameover-title">Game over</h2>
+            <p id="fa-gameover-detail" class="fa-gameover-detail"></p>
+          </div>
+          <button id="fa-play-again" class="fa-btn fa-btn-primary" type="button">Play again</button>
+        </section>
+      </div>
+    </section>
+
+    <aside class="fa-panel" aria-label="Controls and game info">
+      <div class="fa-panel-section">
+        <div class="fa-section-head">
+          <h2>Play as</h2>
+          <span class="fa-section-note">Red moves first</span>
+        </div>
+        <div class="fa-side-picker" role="radiogroup" aria-label="Choose your color">
+          <button id="fa-side-red" class="fa-side-btn is-active" type="button" role="radio" aria-checked="true" data-side="red">
+            <span class="fa-swatch is-red" aria-hidden="true"></span>
+            <span class="fa-side-label">Red</span>
+            <span class="fa-side-meta">First</span>
+          </button>
+          <button id="fa-side-yellow" class="fa-side-btn" type="button" role="radio" aria-checked="false" data-side="yellow">
+            <span class="fa-swatch is-yellow" aria-hidden="true"></span>
+            <span class="fa-side-label">Yellow</span>
+            <span class="fa-side-meta">Second</span>
+          </button>
+        </div>
+        <p class="fa-side-note">Drop discs into any open column. Keys 1&ndash;7 also work.</p>
+      </div>
+
+      <div class="fa-panel-section">
+        <div class="fa-section-head">
+          <h2>Board</h2>
+          <span id="fa-move-count" class="fa-section-note">Move 1</span>
+        </div>
+        <div class="fa-info-rows">
+          <div class="fa-info-row">
+            <span class="fa-info-label">Discs left</span>
+            <span id="fa-discs-left" class="fa-info-val">42</span>
+          </div>
+          <div class="fa-info-row">
+            <span class="fa-info-label">You play</span>
+            <span id="fa-you-color" class="fa-info-val">Red</span>
+          </div>
+          <div class="fa-info-row">
+            <span class="fa-info-label">CPU plays</span>
+            <span id="fa-cpu-color" class="fa-info-val">Yellow</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="fa-rules-modal" class="fa-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fa-rules-title">
+    <div class="fa-modal-card">
+      <div class="fa-modal-head">
+        <h2 id="fa-rules-title">Four Across Rules</h2>
+        <button id="fa-rules-close" class="fa-modal-close" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <ul class="fa-rules">
+        <li><strong>Side &amp; order:</strong> Choose Red or Yellow. Red always goes first.</li>
+        <li><strong>Dropping discs:</strong> Tap or click any column that is not full (or press keys 1&ndash;7). Your disc falls to the lowest open slot in that column.</li>
+        <li><strong>Winning:</strong> The first player to line up four of their own discs in a row &mdash; horizontally, vertically, or diagonally &mdash; wins.</li>
+        <li><strong>Draws:</strong> If all 42 slots fill up with no four-in-a-row, the game ends in a draw.</li>
+      </ul>
+      <button id="fa-rules-done" class="fa-btn fa-btn-primary" type="button">Got it</button>
+    </div>
+  </div>
+</div>
+{{end}}

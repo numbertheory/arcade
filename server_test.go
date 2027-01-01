@@ -139,6 +139,50 @@ func TestCheckersPage(t *testing.T) {
 	assertNoExternalLinks(t, body)
 }
 
+func TestFourAcrossPage(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/games/four-across", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/four-across status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+
+	body := rec.Body.String()
+	for _, want := range []string{
+		`Four Across`,
+		`href="/"`,
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/four-across.css`,
+		`/static/four-across.js`,
+		`id="fa-board"`,
+		`id="fa-side-red"`,
+		`id="fa-side-yellow"`,
+		`id="fa-rules-btn"`,
+		`id="fa-rules-modal"`,
+		`id="fa-new-game"`,
+		`id="fa-status"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("four-across page missing %q", want)
+		}
+	}
+
+	if strings.Contains(body, "hasn't been built yet") || strings.Contains(body, "hasn&#39;t been built yet") {
+		t.Errorf("four-across page should not render stub placeholder text")
+	}
+
+	assertNoExternalLinks(t, body)
+}
+
 func TestFiveToDiePage(t *testing.T) {
 	h := newServer(defaultGames())
 	req := httptest.NewRequest(http.MethodGet, "/games/five-to-die", nil)
@@ -287,6 +331,43 @@ func TestStaticAssets(t *testing.T) {
 		for _, want := range []string{"arcade-checkers-state", "arcade-checkers-stats"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("checkers.js missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("four-across.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/four-across.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`, "--fa-felt"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("four-across.css missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("four-across.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/four-across.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"arcade-four-across-state", "arcade-four-across-stats"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("four-across.js missing %q", want)
 			}
 		}
 		assertNoExternalLinks(t, body)

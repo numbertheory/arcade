@@ -31,8 +31,8 @@ func defaultGames() []Game {
 		{
 			Slug:        "four-across",
 			Name:        "Four Across",
-			Description: "Drop discs and line up four in a row.",
-			Status:      "Coming soon",
+			Description: "Drop discs and line up four in a row against the CPU.",
+			Status:      "Playable",
 		},
 		{
 			Slug:        "five-to-die",
@@ -54,6 +54,7 @@ func newServer(games []Game) http.Handler {
 	gameTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/game.html"))
 	fiveToDieTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/five-to-die.html"))
 	checkersTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/checkers.html"))
+	fourAcrossTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/four-across.html"))
 
 	gamesCopy := append([]Game(nil), games...)
 	gameBySlug := make(map[string]Game, len(gamesCopy))
@@ -91,6 +92,18 @@ func newServer(games []Game) http.Handler {
 			return
 		}
 		renderTemplate(w, checkersTmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
+	mux.HandleFunc("GET /games/four-across", func(w http.ResponseWriter, r *http.Request) {
+		game, ok := gameBySlug["four-across"]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, fourAcrossTmpl, pageData{
 			Title: game.Name + " — Arcade",
 			Game:  game,
 		})

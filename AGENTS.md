@@ -6,7 +6,7 @@ Context and conventions for working on this repository.
 
 Arcade is a minimal, self-hosted browser game hub for a homelab network. Computers and phones on the local network connect to browse and play self-contained single-page web games.
 
-Current games: **Checkers** (`/games/checkers`, playable) and **Five-to-Die** (`/games/five-to-die`, playable), plus a stub page for **Four Across** (`/games/four-across`).
+Current games: **Checkers** (`/games/checkers`, playable), **Four Across** (`/games/four-across`, playable), and **Five-to-Die** (`/games/five-to-die`, playable).
 
 ## Constraints & Principles
 
@@ -22,8 +22,8 @@ Current games: **Checkers** (`/games/checkers`, playable) and **Five-to-Die** (`
 - `main.go` — HTTP server entrypoint with graceful shutdown (`SIGINT`/`SIGTERM`), timeouts, and `PORT` env var handling (default port is `3000`).
 - `server.go` — `Game` registry (`defaultGames()`), `newServer(games []Game)` router setup, template rendering, security headers middleware, and `//go:embed templates/*.html static/*`.
 - `server_test.go` — HTTP handler tests using `httptest` (includes `assertNoExternalLinks`, 404/405 checks, static assets, `/healthz`, empty state).
-- `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `checkers.html` (Checkers game UI), `five-to-die.html` (Five-to-Die game UI).
-- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `checkers.css` / `checkers.js` (Checkers tabletop palette, forced/chain jumps, board flipping, strong alpha-beta CPU, and `localStorage` persistence), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, two-player scorecard vs. expectimax CPU, and `localStorage` persistence).
+- `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `checkers.html` (Checkers game UI), `four-across.html` (Four Across game UI), `five-to-die.html` (Five-to-Die game UI).
+- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `checkers.css` / `checkers.js` (Checkers tabletop palette, forced/chain jumps, board flipping, strong alpha-beta CPU, and `localStorage` persistence), `four-across.css` / `four-across.js` (Four Across tabletop palette, drop animation, strong bitboard alpha-beta CPU, and `localStorage` persistence), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, two-player scorecard vs. expectimax CPU, and `localStorage` persistence).
 - `Dockerfile` — Multi-stage build (`golang:1.27-alpine` → `alpine:3.21`), non-root `arcade` user, `PORT=3000`, `HEALTHCHECK` against `/healthz`.
 - `compose.yaml` — Docker Compose config exposing `${ARCADE_PORT:-3000}:3000` with `PORT=3000`.
 - `README.md` — User-facing quick start and overview.
@@ -32,6 +32,7 @@ Current games: **Checkers** (`/games/checkers`, playable) and **Five-to-Die** (`
 
 - `GET /{$}` — Landing page listing all games from `defaultGames()`. (The `{$}` exact match ensures unknown root paths return 404.)
 - `GET /games/checkers` — Playable Checkers single-page game.
+- `GET /games/four-across` — Playable Four Across single-page game.
 - `GET /games/five-to-die` — Playable Five-to-Die single-page game.
 - `GET /games/{slug}` — Stub page for unimplemented games registered in `defaultGames()`; 404 for unknown slugs.
 - `GET /static/` — Embedded static assets served via `http.FileServerFS`.
