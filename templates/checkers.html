@@ -1,0 +1,117 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/checkers.css">
+  <script src="/static/checkers.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="checkers-page">
+  <div class="chk-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <h1 class="chk-title">Checkers</h1>
+    <button id="chk-new-game" class="chk-btn chk-btn-ghost" type="button">New game</button>
+  </div>
+
+  <div class="chk-stats" aria-label="Game summary">
+    <div class="chk-stat">
+      <span class="chk-stat-label">Turn</span>
+      <span id="chk-turn" class="chk-stat-value">Black</span>
+    </div>
+    <div id="chk-stat-human" class="chk-stat chk-stat-human is-black">
+      <span class="chk-stat-label">You</span>
+      <span id="chk-pieces-human" class="chk-stat-value">12</span>
+    </div>
+    <div id="chk-stat-cpu" class="chk-stat chk-stat-cpu is-red">
+      <span class="chk-stat-label">CPU</span>
+      <span id="chk-pieces-cpu" class="chk-stat-value">12</span>
+    </div>
+    <div class="chk-stat">
+      <span class="chk-stat-label">W-L-D</span>
+      <span id="chk-record" class="chk-stat-value">0-0-0</span>
+    </div>
+  </div>
+
+  <div class="chk-layout">
+    <section class="chk-stage" aria-label="Checkers board">
+      <div id="chk-tray" class="chk-tray">
+        <div class="chk-tray-head">
+          <div class="chk-tray-badges">
+            <span id="chk-turn-badge" class="chk-turn-badge is-human">Your turn</span>
+            <span id="chk-action-badge" class="chk-action-badge">Black first</span>
+          </div>
+          <span id="chk-hint" class="chk-tray-hint">Tap a glowing piece</span>
+        </div>
+
+        <div class="chk-board-frame">
+          <div id="chk-board-wrap" class="chk-board-wrap">
+            <div id="chk-board" class="chk-board" role="grid" aria-label="8 by 8 checkers board"></div>
+            <div id="chk-anim-layer" class="chk-anim-layer" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <p id="chk-status" class="chk-status" aria-live="polite">Black moves first. Pick a highlighted piece to move.</p>
+
+        <section id="chk-gameover" class="chk-gameover" hidden aria-live="polite">
+          <div class="chk-gameover-text">
+            <h2 id="chk-gameover-title">Game over</h2>
+            <p id="chk-gameover-detail" class="chk-gameover-detail"></p>
+          </div>
+          <button id="chk-play-again" class="chk-btn chk-btn-primary" type="button">Play again</button>
+        </section>
+      </div>
+    </section>
+
+    <aside class="chk-panel" aria-label="Controls and game info">
+      <div class="chk-panel-section">
+        <div class="chk-section-head">
+          <h2>Play as</h2>
+          <span class="chk-section-note">Black moves first</span>
+        </div>
+        <div class="chk-side-picker" role="radiogroup" aria-label="Choose your color">
+          <button id="chk-side-black" class="chk-side-btn is-active" type="button" role="radio" aria-checked="true" data-side="black">
+            <span class="chk-swatch is-black" aria-hidden="true"></span>
+            <span class="chk-side-label">Black</span>
+            <span class="chk-side-meta">First</span>
+          </button>
+          <button id="chk-side-red" class="chk-side-btn" type="button" role="radio" aria-checked="false" data-side="red">
+            <span class="chk-swatch is-red" aria-hidden="true"></span>
+            <span class="chk-side-label">Red</span>
+            <span class="chk-side-meta">Second</span>
+          </button>
+        </div>
+        <p id="chk-side-note" class="chk-side-note">Your pieces always start at the bottom of the board.</p>
+      </div>
+
+      <div class="chk-panel-section">
+        <div class="chk-section-head">
+          <h2>Captured</h2>
+          <span id="chk-move-count" class="chk-section-note">Move 1</span>
+        </div>
+        <div class="chk-captured-list">
+          <div class="chk-captured-row">
+            <span class="chk-captured-label">You took</span>
+            <div id="chk-captured-human" class="chk-captured-pips" aria-label="Pieces you captured"></div>
+            <span id="chk-captured-human-count" class="chk-captured-count">0</span>
+          </div>
+          <div class="chk-captured-row">
+            <span class="chk-captured-label">CPU took</span>
+            <div id="chk-captured-cpu" class="chk-captured-pips" aria-label="Pieces CPU captured"></div>
+            <span id="chk-captured-cpu-count" class="chk-captured-count">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chk-panel-section chk-rules-section">
+        <div class="chk-section-head">
+          <h2>Rules</h2>
+        </div>
+        <ul class="chk-rules">
+          <li>Click a highlighted piece, then click a marked square to move.</li>
+          <li><strong>Forced jumps:</strong> when a capture is available, you must jump.</li>
+          <li><strong>Multi-jumps:</strong> keep jumping until the chain ends; no turning back.</li>
+          <li>Reaching the far row promotes a piece to a King and ends the turn.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+{{end}}

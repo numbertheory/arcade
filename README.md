@@ -36,7 +36,8 @@ go test -v ./...
 ## Endpoints
 
 - `GET /` — Landing page listing all games
+- `GET /games/checkers` — Playable Checkers game (Red or Black vs. CPU, forced jumps, multi-jumps, and local record)
 - `GET /games/five-to-die` — Playable Five-to-Die game (You vs. CPU with exact-probability strategy, auto-save, and local best score)
-- `GET /games/{slug}` — Game stub page (currently `checkers`, `four-across`)
+- `GET /games/{slug}` — Game stub page (currently `four-across`)
 - `GET /static/*` — Embedded CSS and JS assets
 - `GET /healthz` — Health check endpoint returning `200 ok`
