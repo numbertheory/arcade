@@ -949,7 +949,6 @@
   if (typeof document === "undefined") return;
 
   /* ---- DOM refs ---- */
-  var trayEl = document.getElementById("chk-tray");
   var boardEl = document.getElementById("chk-board");
   var boardWrapEl = document.getElementById("chk-board-wrap");
   var animLayerEl = document.getElementById("chk-anim-layer");
@@ -970,7 +969,6 @@
   var recordEl = document.getElementById("chk-record");
 
   var turnBadgeEl = document.getElementById("chk-turn-badge");
-  var actionBadgeEl = document.getElementById("chk-action-badge");
   var hintEl = document.getElementById("chk-hint");
   var statusEl = document.getElementById("chk-status");
   var gameoverEl = document.getElementById("chk-gameover");
@@ -1714,8 +1712,6 @@
     sideRedBtn.classList.toggle("is-active", state.humanSide === "red");
     sideRedBtn.setAttribute("aria-checked", state.humanSide === "red" ? "true" : "false");
 
-    if (trayEl) trayEl.classList.toggle("is-cpu-turn", isCpuTurn);
-
     var opts = isHumanTurn && !isAnimating && !isThinking
       ? getUiLegalOptions(board, state.turn, state.chainSq)
       : { mustJump: false, locked: false, movableSquares: [], movesBySq: {} };
@@ -1725,25 +1721,10 @@
       turnBadgeEl.classList.toggle("is-cpu", isCpuTurn);
       turnBadgeEl.classList.toggle("is-human", !isCpuTurn);
     }
-    if (actionBadgeEl) {
-      actionBadgeEl.classList.toggle("is-must-jump", isHumanTurn && opts.mustJump);
-      if (isOver) {
-        actionBadgeEl.textContent = "Game over";
-      } else if (isCpuTurn) {
-        actionBadgeEl.textContent = isThinking ? "Thinking\u2026" : "Moving\u2026";
-      } else if (state.chainSq !== null) {
-        actionBadgeEl.textContent = "Finish jump";
-      } else if (opts.mustJump) {
-        actionBadgeEl.textContent = "Must jump!";
-      } else if (state.plyCount === 0) {
-        actionBadgeEl.textContent = "Black first";
-      } else {
-        actionBadgeEl.textContent = selectedSq !== null ? "Pick destination" : "Select a piece";
-      }
-    }
     if (hintEl) {
+      hintEl.classList.toggle("is-alert", isHumanTurn && opts.mustJump);
       if (isOver) hintEl.textContent = "Final position";
-      else if (isCpuTurn) hintEl.textContent = "CPU is " + (state.humanSide === "black" ? "Red" : "Black");
+      else if (isCpuTurn) hintEl.textContent = isThinking ? "Thinking\u2026" : "Moving\u2026";
       else if (state.chainSq !== null) hintEl.textContent = "Locked \u2014 keep jumping";
       else if (opts.mustJump) hintEl.textContent = "Jump required";
       else hintEl.textContent = selectedSq !== null ? "Tap a golden dot" : "Tap a glowing piece";
