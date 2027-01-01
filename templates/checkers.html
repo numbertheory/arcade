@@ -8,7 +8,10 @@
   <div class="chk-topbar">
     <a class="back-link" href="/">&larr; All games</a>
     <h1 class="chk-title">Checkers</h1>
-    <button id="chk-new-game" class="chk-btn chk-btn-ghost" type="button">New game</button>
+    <div class="chk-topbar-actions">
+      <button id="chk-rules-btn" class="chk-btn chk-btn-ghost" type="button" aria-haspopup="dialog" aria-controls="chk-rules-modal">Rules</button>
+      <button id="chk-new-game" class="chk-btn chk-btn-ghost" type="button">New game</button>
+    </div>
   </div>
 
   <div class="chk-stats" aria-label="Game summary">
@@ -99,19 +102,25 @@
           </div>
         </div>
       </div>
-
-      <div class="chk-panel-section chk-rules-section">
-        <div class="chk-section-head">
-          <h2>Rules</h2>
-        </div>
-        <ul class="chk-rules">
-          <li>Click a highlighted piece, then click a marked square to move.</li>
-          <li><strong>Forced jumps:</strong> when a capture is available, you must jump.</li>
-          <li><strong>Multi-jumps:</strong> keep jumping until the chain ends; no turning back.</li>
-          <li>Reaching the far row promotes a piece to a King and ends the turn.</li>
-        </ul>
-      </div>
     </aside>
+  </div>
+
+  <div id="chk-rules-modal" class="chk-modal" hidden role="dialog" aria-modal="true" aria-labelledby="chk-rules-title">
+    <div class="chk-modal-card">
+      <div class="chk-modal-head">
+        <h2 id="chk-rules-title">Checkers Rules</h2>
+        <button id="chk-rules-close" class="chk-modal-close" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <ul class="chk-rules">
+        <li><strong>Side &amp; order:</strong> Choose Black or Red. Your pieces always start at the bottom, and Black always moves first.</li>
+        <li><strong>Moving:</strong> Click a highlighted piece, then click a marked square to move.</li>
+        <li><strong>Forced jumps:</strong> When a capture is available, you must jump.</li>
+        <li><strong>Multi-jumps:</strong> Keep jumping until the chain ends; once started, there is no turning back.</li>
+        <li><strong>Kings:</strong> Reaching the far row promotes a piece to a King and ends the turn. Kings move and jump in all four diagonal directions.</li>
+        <li><strong>Draws:</strong> A game ends in a draw on threefold repetition or after 40 moves without a capture or pawn advance.</li>
+      </ul>
+      <button id="chk-rules-done" class="chk-btn chk-btn-primary" type="button">Got it</button>
+    </div>
   </div>
 </div>
 {{end}}

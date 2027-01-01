@@ -954,6 +954,10 @@
   var boardWrapEl = document.getElementById("chk-board-wrap");
   var animLayerEl = document.getElementById("chk-anim-layer");
   var newGameBtn = document.getElementById("chk-new-game");
+  var rulesBtn = document.getElementById("chk-rules-btn");
+  var rulesModalEl = document.getElementById("chk-rules-modal");
+  var rulesCloseBtn = document.getElementById("chk-rules-close");
+  var rulesDoneBtn = document.getElementById("chk-rules-done");
   var playAgainBtn = document.getElementById("chk-play-again");
   var sideBlackBtn = document.getElementById("chk-side-black");
   var sideRedBtn = document.getElementById("chk-side-red");
@@ -1795,9 +1799,6 @@
       }
     }
 
-    var lastFrom = state.lastMove ? state.lastMove.from : -1;
-    var lastTo = state.lastMove ? state.lastMove.to : -1;
-
     for (var dr = 0; dr < 8; dr++) {
       for (var dc = 0; dc < 8; dc++) {
         var sq = displayToCanon(dr, dc);
@@ -1811,8 +1812,6 @@
         var isDest = destMove !== null;
 
         el.className = "chk-square " + (isDark ? "is-dark" : "is-light");
-        if (sq === lastFrom) el.classList.add("is-last-from");
-        if (sq === lastTo) el.classList.add("is-last-to");
         if (isMovable) el.classList.add("is-movable");
         if (isMovable && opts.mustJump) el.classList.add("is-forced-piece");
         if (isSelected) el.classList.add("is-selected");
@@ -1844,8 +1843,32 @@
     }
   }
 
+  /* ---- Rules modal ---- */
+  function openRulesModal() {
+    if (!rulesModalEl) return;
+    rulesModalEl.hidden = false;
+    if (rulesCloseBtn) rulesCloseBtn.focus();
+  }
+
+  function closeRulesModal() {
+    if (!rulesModalEl || rulesModalEl.hidden) return;
+    rulesModalEl.hidden = true;
+    if (rulesBtn) rulesBtn.focus();
+  }
+
   /* ---- Wire events ---- */
   newGameBtn.addEventListener("click", handleNewGameClick);
+  if (rulesBtn) rulesBtn.addEventListener("click", openRulesModal);
+  if (rulesCloseBtn) rulesCloseBtn.addEventListener("click", closeRulesModal);
+  if (rulesDoneBtn) rulesDoneBtn.addEventListener("click", closeRulesModal);
+  if (rulesModalEl) {
+    rulesModalEl.addEventListener("click", function (e) {
+      if (e.target === rulesModalEl) closeRulesModal();
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeRulesModal();
+  });
   if (playAgainBtn) playAgainBtn.addEventListener("click", function () { startNewGame(state.humanSide); });
   sideBlackBtn.addEventListener("click", function () { handleSideClick("black"); });
   sideRedBtn.addEventListener("click", function () { handleSideClick("red"); });
