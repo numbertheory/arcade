@@ -1,0 +1,122 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/minesweeper.css">
+  <script src="/static/minesweeper.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="minesweeper-page">
+  <div class="ms-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <h1 class="ms-title">Minesweeper</h1>
+    <div class="ms-topbar-actions">
+      <button id="ms-rules-btn" class="ms-btn ms-btn-ghost" type="button" aria-haspopup="dialog" aria-controls="ms-rules-modal">Rules</button>
+      <button id="ms-new-game" class="ms-btn ms-btn-primary" type="button">New game</button>
+    </div>
+  </div>
+
+  <div class="ms-stats" aria-label="Game summary">
+    <div class="ms-stat ms-stat-mines">
+      <span class="ms-stat-label">Mines left</span>
+      <span id="ms-mines-left" class="ms-stat-value">10</span>
+    </div>
+    <div class="ms-stat ms-stat-time">
+      <span class="ms-stat-label">Time</span>
+      <span id="ms-timer" class="ms-stat-value">0:00</span>
+    </div>
+    <div class="ms-stat">
+      <span class="ms-stat-label">Best</span>
+      <span id="ms-best" class="ms-stat-value">&mdash;</span>
+    </div>
+  </div>
+
+  <div class="ms-sizes-wrap">
+    <div class="ms-sizes" role="radiogroup" aria-label="Board size">
+      <button class="ms-size-btn is-active" type="button" role="radio" aria-checked="true" data-preset="small">
+        <span class="ms-size-name">Small</span>
+        <span class="ms-size-meta">9&times;9 &middot; 10</span>
+      </button>
+      <button class="ms-size-btn" type="button" role="radio" aria-checked="false" data-preset="medium">
+        <span class="ms-size-name">Medium</span>
+        <span class="ms-size-meta">16&times;16 &middot; 40</span>
+      </button>
+      <button class="ms-size-btn" type="button" role="radio" aria-checked="false" data-preset="large">
+        <span class="ms-size-name">Large</span>
+        <span class="ms-size-meta">30&times;16 &middot; 99</span>
+      </button>
+      <button class="ms-size-btn" type="button" role="radio" aria-checked="false" data-preset="custom">
+        <span class="ms-size-name">Custom</span>
+        <span id="ms-custom-meta" class="ms-size-meta">12&times;12 &middot; 20</span>
+      </button>
+    </div>
+
+    <form id="ms-custom-form" class="ms-custom-form" hidden>
+      <label class="ms-field">
+        <span>Width</span>
+        <input id="ms-custom-w" type="number" min="5" max="32" value="12" inputmode="numeric">
+      </label>
+      <label class="ms-field">
+        <span>Height</span>
+        <input id="ms-custom-h" type="number" min="5" max="24" value="12" inputmode="numeric">
+      </label>
+      <label class="ms-field">
+        <span>Mines</span>
+        <input id="ms-custom-m" type="number" min="1" max="759" value="20" inputmode="numeric">
+      </label>
+      <button class="ms-btn ms-btn-primary ms-custom-apply" type="submit">Apply</button>
+    </form>
+  </div>
+
+  <section class="ms-stage" aria-label="Minesweeper grid">
+    <div class="ms-stage-head">
+      <div class="ms-mode-toggle" role="group" aria-label="Tap mode">
+        <button id="ms-mode-dig" class="ms-mode-btn is-active" type="button" aria-pressed="true">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="6"></circle>
+            <circle cx="10" cy="10" r="2" fill="currentColor"></circle>
+          </svg>
+          <span>Reveal</span>
+        </button>
+        <button id="ms-mode-flag" class="ms-mode-btn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 17V3"></path>
+            <path d="M5 4h9l-2.5 3.5L14 11H5" fill="currentColor" stroke="none"></path>
+          </svg>
+          <span>Flag</span>
+        </button>
+      </div>
+      <span id="ms-status" class="ms-status" aria-live="polite">First tap is always safe</span>
+    </div>
+
+    <div class="ms-board-scroll">
+      <div id="ms-board" class="ms-board" role="grid" aria-label="Minesweeper board"></div>
+    </div>
+
+    <div id="ms-endbar" class="ms-endbar" hidden aria-live="polite">
+      <div class="ms-endbar-text">
+        <h2 id="ms-endbar-title">Field cleared!</h2>
+        <p id="ms-endbar-detail" class="ms-endbar-detail"></p>
+      </div>
+      <button id="ms-play-again" class="ms-btn ms-btn-primary" type="button">Play again</button>
+    </div>
+  </section>
+
+  <p class="ms-hint">Right-click or long-press a tile to flag. Tap a revealed number to clear its neighbors once all adjacent mines are flagged.</p>
+
+  <div id="ms-rules-modal" class="ms-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ms-rules-title">
+    <div class="ms-modal-card">
+      <div class="ms-modal-head">
+        <h2 id="ms-rules-title">Minesweeper Rules</h2>
+        <button id="ms-rules-close" class="ms-modal-close" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <ul class="ms-rules">
+        <li><strong>Goal:</strong> Reveal every safe tile on the grid without triggering a mine.</li>
+        <li><strong>Numbers:</strong> Each revealed number tells you how many mines sit in the 8 surrounding tiles.</li>
+        <li><strong>Flagging:</strong> Switch to <strong>Flag</strong> mode, right-click, or press and hold to mark suspected mines.</li>
+        <li><strong>Quick clear:</strong> Tap a revealed number when the matching number of adjacent tiles are flagged to open the rest at once.</li>
+        <li><strong>Safe start:</strong> Your first reveal never hits a mine and always opens an empty patch when space allows.</li>
+      </ul>
+      <button id="ms-rules-done" class="ms-btn ms-btn-primary" type="button">Got it</button>
+    </div>
+  </div>
+</div>
+{{end}}

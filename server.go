@@ -46,6 +46,12 @@ func defaultGames() []Game {
 			Description: "Roll five dice to fill the scorecard.",
 			Status:      "Playable",
 		},
+		{
+			Slug:        "minesweeper",
+			Name:        "Minesweeper",
+			Description: "Clear the grid and flag every hidden mine.",
+			Status:      "Playable",
+		},
 	}
 }
 
@@ -62,6 +68,7 @@ func newServer(games []Game) http.Handler {
 	checkersTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/checkers.html"))
 	fourAcrossTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/four-across.html"))
 	game2048Tmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/2048.html"))
+	minesweeperTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/minesweeper.html"))
 
 	gamesCopy := append([]Game(nil), games...)
 	gameBySlug := make(map[string]Game, len(gamesCopy))
@@ -135,6 +142,18 @@ func newServer(games []Game) http.Handler {
 			return
 		}
 		renderTemplate(w, fiveToDieTmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
+	mux.HandleFunc("GET /games/minesweeper", func(w http.ResponseWriter, r *http.Request) {
+		game, ok := gameBySlug["minesweeper"]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, minesweeperTmpl, pageData{
 			Title: game.Name + " — Arcade",
 			Game:  game,
 		})

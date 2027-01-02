@@ -227,6 +227,52 @@ func TestFourAcrossPage(t *testing.T) {
 	assertNoExternalLinks(t, body)
 }
 
+func TestMinesweeperPage(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/games/minesweeper", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/minesweeper status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+
+	body := rec.Body.String()
+	for _, want := range []string{
+		`Minesweeper`,
+		`href="/"`,
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/minesweeper.css`,
+		`/static/minesweeper.js`,
+		`id="ms-board"`,
+		`id="ms-mines-left"`,
+		`id="ms-timer"`,
+		`id="ms-best"`,
+		`id="ms-new-game"`,
+		`id="ms-rules-btn"`,
+		`id="ms-rules-modal"`,
+		`id="ms-mode-dig"`,
+		`id="ms-mode-flag"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("minesweeper page missing %q", want)
+		}
+	}
+
+	if strings.Contains(body, "hasn't been built yet") || strings.Contains(body, "hasn&#39;t been built yet") {
+		t.Errorf("minesweeper page should not render stub placeholder text")
+	}
+
+	assertNoExternalLinks(t, body)
+}
+
 func TestFiveToDiePage(t *testing.T) {
 	h := newServer(defaultGames())
 	req := httptest.NewRequest(http.MethodGet, "/games/five-to-die", nil)
@@ -294,7 +340,7 @@ func TestUnknownRoutesReturn404(t *testing.T) {
 func TestMethodNotAllowed(t *testing.T) {
 	h := newServer(defaultGames())
 
-	for _, path := range []string{"/", "/games/2048", "/games/four-across", "/games/checkers", "/games/five-to-die", "/healthz"} {
+	for _, path := range []string{"/", "/games/2048", "/games/four-across", "/games/checkers", "/games/five-to-die", "/games/minesweeper", "/healthz"} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			rec := httptest.NewRecorder()
@@ -449,6 +495,43 @@ func TestStaticAssets(t *testing.T) {
 		for _, want := range []string{"arcade-four-across-state", "arcade-four-across-stats"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("four-across.js missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("minesweeper.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/minesweeper.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`, "--ms-accent"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("minesweeper.css missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("minesweeper.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/minesweeper.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"arcade-minesweeper-best", "arcade-minesweeper-prefs"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("minesweeper.js missing %q", want)
 			}
 		}
 		assertNoExternalLinks(t, body)

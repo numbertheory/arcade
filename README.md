@@ -40,6 +40,7 @@ go test -v ./...
 - `GET /games/checkers` — Playable Checkers game (Red or Black vs. CPU, forced jumps, multi-jumps, and local record)
 - `GET /games/four-across` — Playable Four Across game (Red or Yellow vs. CPU, bitboard AI, and local record)
 - `GET /games/five-to-die` — Playable Five-to-Die game (You vs. CPU with exact-probability strategy, auto-save, and local best score)
+- `GET /games/minesweeper` — Playable Minesweeper game (preset & custom sizes, first-click safety, flag/chord controls, and local best times)
 - `GET /games/{slug}` — Game stub page for unimplemented games
 - `GET /static/*` — Embedded CSS and JS assets
 - `GET /healthz` — Health check endpoint returning `200 ok`
