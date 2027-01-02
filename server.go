@@ -23,6 +23,12 @@ type Game struct {
 func defaultGames() []Game {
 	return []Game{
 		{
+			Slug:        "2048",
+			Name:        "2048",
+			Description: "Slide and merge tiles to reach 2048.",
+			Status:      "Playable",
+		},
+		{
 			Slug:        "checkers",
 			Name:        "Checkers",
 			Description: "Play classic American checkers against the CPU.",
@@ -55,6 +61,7 @@ func newServer(games []Game) http.Handler {
 	fiveToDieTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/five-to-die.html"))
 	checkersTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/checkers.html"))
 	fourAcrossTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/four-across.html"))
+	game2048Tmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/2048.html"))
 
 	gamesCopy := append([]Game(nil), games...)
 	gameBySlug := make(map[string]Game, len(gamesCopy))
@@ -85,6 +92,18 @@ func newServer(games []Game) http.Handler {
 	})
 
 	// Implemented games take precedence over the generic /games/{slug} stub route.
+	mux.HandleFunc("GET /games/2048", func(w http.ResponseWriter, r *http.Request) {
+		game, ok := gameBySlug["2048"]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, game2048Tmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
 	mux.HandleFunc("GET /games/checkers", func(w http.ResponseWriter, r *http.Request) {
 		game, ok := gameBySlug["checkers"]
 		if !ok {

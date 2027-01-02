@@ -1,0 +1,90 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/2048.css">
+  <script src="/static/2048.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="g2048-page">
+  <div class="g2048-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <div class="g2048-topbar-actions">
+      <button id="g2048-rules-btn" class="g2048-btn g2048-btn-ghost" type="button" aria-haspopup="dialog" aria-controls="g2048-rules-modal">Rules</button>
+      <button id="g2048-new-game" class="g2048-btn g2048-btn-primary" type="button">New game</button>
+    </div>
+  </div>
+
+  <div class="g2048-heading">
+    <div class="g2048-brand">
+      <h1 class="g2048-title">2048</h1>
+      <p class="g2048-subtitle">Join the tiles, get to <strong>2048!</strong></p>
+    </div>
+    <div class="g2048-scores" aria-label="Scores">
+      <div class="g2048-score-box">
+        <span class="g2048-score-label">Score</span>
+        <span id="g2048-score" class="g2048-score-value">0</span>
+        <span id="g2048-score-add" class="g2048-score-add" aria-hidden="true"></span>
+      </div>
+      <div class="g2048-score-box">
+        <span class="g2048-score-label">Best</span>
+        <span id="g2048-best" class="g2048-score-value">0</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="g2048-board-shell" aria-label="2048 game board">
+    <div id="g2048-board" class="g2048-board" role="grid" aria-label="4 by 4 tile grid">
+      <div class="g2048-grid" aria-hidden="true">
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+        <div class="g2048-cell"></div>
+      </div>
+
+      <div id="g2048-tiles" class="g2048-tiles"></div>
+
+      <div id="g2048-overlay" class="g2048-overlay" hidden aria-live="polite">
+        <h2 id="g2048-overlay-title" class="g2048-overlay-title">Game over!</h2>
+        <p id="g2048-overlay-detail" class="g2048-overlay-detail"></p>
+        <div class="g2048-overlay-actions">
+          <button id="g2048-keep-going" class="g2048-btn g2048-btn-primary" type="button" hidden>Keep going</button>
+          <button id="g2048-try-again" class="g2048-btn g2048-btn-primary" type="button">Try again</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="g2048-hint">
+    <span class="g2048-hint-desktop">Use your arrow keys or WASD to move the tiles.</span>
+    <span class="g2048-hint-touch">Swipe on the board to move the tiles.</span>
+  </p>
+
+  <div id="g2048-rules-modal" class="g2048-modal" hidden role="dialog" aria-modal="true" aria-labelledby="g2048-rules-title">
+    <div class="g2048-modal-card">
+      <div class="g2048-modal-head">
+        <h2 id="g2048-rules-title">2048 Rules</h2>
+        <button id="g2048-rules-close" class="g2048-modal-close" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <ul class="g2048-rules">
+        <li><strong>Move:</strong> Swipe on the board, or use the arrow keys / WASD to slide all tiles in one direction.</li>
+        <li><strong>Merge:</strong> When two tiles with the same number collide, they merge into one tile worth their sum. Each tile can merge only once per move.</li>
+        <li><strong>Spawn:</strong> After every valid move, a new tile (2 or 4) appears in a random empty space.</li>
+        <li><strong>Goal:</strong> Reach the <strong>2048</strong> tile to win. You can keep playing afterward to chase a higher score.</li>
+        <li><strong>Game over:</strong> The game ends when the board is full and no adjacent tiles can merge.</li>
+      </ul>
+      <button id="g2048-rules-done" class="g2048-btn g2048-btn-primary" type="button">Got it</button>
+    </div>
+  </div>
+</div>
+{{end}}

@@ -97,6 +97,50 @@ func TestGameStubPages(t *testing.T) {
 	}
 }
 
+func Test2048Page(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/games/2048", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/2048 status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+
+	body := rec.Body.String()
+	for _, want := range []string{
+		`2048`,
+		`href="/"`,
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/2048.css`,
+		`/static/2048.js`,
+		`id="g2048-board"`,
+		`id="g2048-tiles"`,
+		`id="g2048-score"`,
+		`id="g2048-best"`,
+		`id="g2048-new-game"`,
+		`id="g2048-rules-btn"`,
+		`id="g2048-rules-modal"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("2048 page missing %q", want)
+		}
+	}
+
+	if strings.Contains(body, "hasn't been built yet") || strings.Contains(body, "hasn&#39;t been built yet") {
+		t.Errorf("2048 page should not render stub placeholder text")
+	}
+
+	assertNoExternalLinks(t, body)
+}
+
 func TestCheckersPage(t *testing.T) {
 	h := newServer(defaultGames())
 	req := httptest.NewRequest(http.MethodGet, "/games/checkers", nil)
@@ -250,7 +294,7 @@ func TestUnknownRoutesReturn404(t *testing.T) {
 func TestMethodNotAllowed(t *testing.T) {
 	h := newServer(defaultGames())
 
-	for _, path := range []string{"/", "/games/four-across", "/games/checkers", "/games/five-to-die", "/healthz"} {
+	for _, path := range []string{"/", "/games/2048", "/games/four-across", "/games/checkers", "/games/five-to-die", "/healthz"} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			rec := httptest.NewRecorder()
@@ -297,6 +341,43 @@ func TestStaticAssets(t *testing.T) {
 		if !strings.Contains(body, "arcade-theme") {
 			t.Errorf("theme.js missing storage key")
 		}
+	})
+
+	t.Run("2048.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/2048.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`, "--g2048-board"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("2048.css missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("2048.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/2048.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"arcade-2048-state", "arcade-2048-best"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("2048.js missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
 	})
 
 	t.Run("checkers.css", func(t *testing.T) {
