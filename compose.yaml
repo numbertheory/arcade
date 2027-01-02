@@ -1,9 +1,32 @@
 services:
+  db:
+    image: postgres:17-alpine
+    container_name: arcade-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: arcade
+      POSTGRES_USER: arcade
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arcade}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arcade -d arcade"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   arcade:
     build: .
     container_name: arcade
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "${ARCADE_PORT:-3000}:3000"
     environment:
       PORT: "3000"
+      DATABASE_URL: "postgres://arcade:${POSTGRES_PASSWORD:-arcade}@db:5432/arcade?sslmode=disable"
+
+volumes:
+  pgdata:

@@ -39,9 +39,28 @@ go test -v ./...
 - `GET /games/2048` — Playable 2048 game (classic sliding tile puzzle with touch/keyboard controls, auto-save, and local best score)
 - `GET /games/checkers` — Playable Checkers game (Red or Black vs. CPU, forced jumps, multi-jumps, and local record)
 - `GET /games/four-across` — Playable Four Across game (Red or Yellow vs. CPU, bitboard AI, and local record)
+- `GET /games/human-or-robot` — Playable Human or Robot! logic deduction game (PostgreSQL-backed puzzles, no-guessing solver, Inspect/Hint/Tags)
 - `GET /games/five-to-die` — Playable Five-to-Die game (You vs. CPU with exact-probability strategy, auto-save, and local best score)
 - `GET /games/minesweeper` — Playable Minesweeper game (preset & custom sizes, first-click safety, flag/chord controls, and local best times)
 - `GET /games/sea-battle` — Playable Sea Battle game (fleet placement vs. hunt-and-target probability CPU, and local record)
 - `GET /games/{slug}` — Game stub page for unimplemented games
 - `GET /static/*` — Embedded CSS and JS assets
 - `GET /healthz` — Health check endpoint returning `200 ok`
+
+## Generating Human or Robot! puzzles
+
+`compose.yaml` starts a PostgreSQL container (`db`) and configures `DATABASE_URL` automatically. To generate and submit a new validated puzzle using Anti-Gravity:
+
+```sh
+./scripts/generate-hor-puzzle.sh medium http://localhost:3000      # 1 puzzle (default)
+./scripts/generate-hor-puzzle.sh medium http://localhost:3000 5    # 5 puzzles, one at a time
+```
+
+Or print the prompt / submit a saved JSON blob directly:
+
+```sh
+./scripts/generate-hor-puzzle.sh --print-prompt hard
+./scripts/generate-hor-puzzle.sh --submit puzzle.json http://localhost:3000
+```
+
+The API validates alphabetical distinct-initial names, allowed jobs/emojis, truth of every clue, and exact logical solvability from `starting_cell` across all `2^20` assignments before storing in PostgreSQL.

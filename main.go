@@ -17,18 +17,31 @@ func main() {
 		port = "3000"
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var horStore HorPuzzleStore
+	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
+		pgStore, err := openPostgresHorStore(ctx, dsn)
+		if err != nil {
+			log.Fatalf("database init error: %v", err)
+		}
+		defer pgStore.Close()
+		horStore = pgStore
+		log.Println("Connected to PostgreSQL for Human or Robot!")
+	} else {
+		log.Println("DATABASE_URL not set; Human or Robot! puzzle API disabled")
+	}
+
 	addr := ":" + port
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(defaultGames()),
+		Handler:           newServerWithStore(defaultGames(), horStore),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	errCh := make(chan error, 1)
 	go func() {

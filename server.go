@@ -41,6 +41,12 @@ func defaultGames() []Game {
 			Status:      "Playable",
 		},
 		{
+			Slug:        "human-or-robot",
+			Name:        "Human or Robot!",
+			Description: "Deduce who is human and who is a robot from logic clues.",
+			Status:      "Playable",
+		},
+		{
 			Slug:        "five-to-die",
 			Name:        "Five-to-Die",
 			Description: "Roll five dice to fill the scorecard.",
@@ -68,6 +74,10 @@ type pageData struct {
 }
 
 func newServer(games []Game) http.Handler {
+	return newServerWithStore(games, nil)
+}
+
+func newServerWithStore(games []Game, horStore HorPuzzleStore) http.Handler {
 	indexTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/index.html"))
 	gameTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/game.html"))
 	fiveToDieTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/five-to-die.html"))
@@ -76,6 +86,7 @@ func newServer(games []Game) http.Handler {
 	game2048Tmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/2048.html"))
 	minesweeperTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/minesweeper.html"))
 	seaBattleTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/sea-battle.html"))
+	humanOrRobotTmpl := template.Must(template.ParseFS(content, "templates/layout.html", "templates/human-or-robot.html"))
 
 	gamesCopy := append([]Game(nil), games...)
 	gameBySlug := make(map[string]Game, len(gamesCopy))
@@ -177,6 +188,20 @@ func newServer(games []Game) http.Handler {
 			Game:  game,
 		})
 	})
+
+	mux.HandleFunc("GET /games/human-or-robot", func(w http.ResponseWriter, r *http.Request) {
+		game, ok := gameBySlug["human-or-robot"]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, humanOrRobotTmpl, pageData{
+			Title: game.Name + " — Arcade",
+			Game:  game,
+		})
+	})
+
+	registerHorRoutes(mux, horStore)
 
 	// Game stub pages. When a game is implemented with custom routes or its own
 	// single-page app handler, register a more specific pattern on mux

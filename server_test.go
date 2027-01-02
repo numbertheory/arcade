@@ -318,6 +318,41 @@ func TestSeaBattlePage(t *testing.T) {
 	assertNoExternalLinks(t, body)
 }
 
+func TestHumanOrRobotPage(t *testing.T) {
+	h := newServer(defaultGames())
+	req := httptest.NewRequest(http.MethodGet, "/games/human-or-robot", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/human-or-robot status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+		t.Errorf("Content-Type = %q, want text/html prefix", ct)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`Human or Robot!`,
+		`href="/"`,
+		`name="viewport"`,
+		`id="theme-toggle"`,
+		`/static/human-or-robot.css`,
+		`/static/human-or-robot.js`,
+		`id="hor-grid"`,
+		`id="hor-new-game"`,
+		`id="hor-clear-tags"`,
+		`id="hor-inspect-btn"`,
+		`id="hor-hint-btn"`,
+		`id="hor-rules-btn"`,
+		`id="hor-rules-modal"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("human-or-robot page missing %q", want)
+		}
+	}
+	assertNoExternalLinks(t, body)
+}
+
 func TestFiveToDiePage(t *testing.T) {
 	h := newServer(defaultGames())
 	req := httptest.NewRequest(http.MethodGet, "/games/five-to-die", nil)
@@ -385,7 +420,7 @@ func TestUnknownRoutesReturn404(t *testing.T) {
 func TestMethodNotAllowed(t *testing.T) {
 	h := newServer(defaultGames())
 
-	for _, path := range []string{"/", "/games/2048", "/games/four-across", "/games/checkers", "/games/five-to-die", "/games/minesweeper", "/games/sea-battle", "/healthz"} {
+	for _, path := range []string{"/", "/games/2048", "/games/four-across", "/games/human-or-robot", "/games/checkers", "/games/five-to-die", "/games/minesweeper", "/games/sea-battle", "/healthz"} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
 			rec := httptest.NewRecorder()
@@ -613,6 +648,41 @@ func TestStaticAssets(t *testing.T) {
 		body := rec.Body.String()
 		if !strings.Contains(body, "arcade-sea-battle-stats") {
 			t.Errorf("sea-battle.js missing storage key")
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("human-or-robot.css", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/human-or-robot.css", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/css") {
+			t.Errorf("Content-Type = %q, want text/css", ct)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"prefers-color-scheme: dark", `data-theme="dark"`, "--hor-human-bg"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("human-or-robot.css missing %q", want)
+			}
+		}
+		assertNoExternalLinks(t, body)
+	})
+
+	t.Run("human-or-robot.js", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/static/human-or-robot.js", nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "/api/games/human-or-robot") {
+			t.Errorf("human-or-robot.js missing API base path")
 		}
 		assertNoExternalLinks(t, body)
 	})

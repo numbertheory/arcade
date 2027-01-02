@@ -1,0 +1,105 @@
+{{define "head"}}
+  <link rel="stylesheet" href="/static/human-or-robot.css">
+  <script src="/static/human-or-robot.js" defer></script>
+{{end}}
+
+{{define "content"}}
+<div class="hor-page">
+  <div class="hor-topbar">
+    <a class="back-link" href="/">&larr; All games</a>
+    <h1 class="hor-title">Human or Robot!</h1>
+    <div class="hor-topbar-actions">
+      <button id="hor-rules-btn" class="hor-btn hor-btn-ghost" type="button" aria-haspopup="dialog" aria-controls="hor-rules-modal">Rules</button>
+      <button id="hor-new-game" class="hor-btn hor-btn-primary" type="button">New game</button>
+    </div>
+  </div>
+
+  <div class="hor-meta-bar">
+    <div class="hor-meta-left">
+      <span id="hor-difficulty" class="hor-diff-badge" hidden>Easy</span>
+      <span id="hor-puzzle-title" class="hor-puzzle-title"></span>
+    </div>
+    <span id="hor-progress" class="hor-progress">0 / 20</span>
+  </div>
+
+  <p id="hor-status" class="hor-status" aria-live="polite">Loading puzzle&hellip;</p>
+
+  <section id="hor-empty" class="hor-empty" hidden>
+    <h2 id="hor-empty-title">No puzzles loaded yet</h2>
+    <p id="hor-empty-body">Generate and upload puzzles to the database via <code>PUT /api/games/human-or-robot/puzzles</code>.</p>
+  </section>
+
+  <div id="hor-board-wrap" class="hor-board-wrap" hidden>
+    <div id="hor-grid" class="hor-grid" role="grid" aria-label="5 by 4 Human or Robot character grid"></div>
+
+    <div class="hor-controls">
+      <button id="hor-clear-tags" class="hor-btn hor-btn-ghost" type="button">Clear tags</button>
+      <button id="hor-inspect-btn" class="hor-btn hor-btn-ghost" type="button" aria-pressed="false">Inspect</button>
+      <button id="hor-hint-btn" class="hor-btn hor-btn-ghost" type="button">Show hint</button>
+    </div>
+
+    <p class="hor-hint-note">Tap a card&rsquo;s top-right corner to color tag. Tap a clue to dim it; double-tap a clue to bounce referenced characters.</p>
+  </div>
+
+  <section id="hor-win-bar" class="hor-win-bar" hidden aria-live="polite">
+    <div>
+      <h2>All 20 identified!</h2>
+      <p id="hor-win-detail" class="hor-win-detail">Every deduction verified with zero guessing.</p>
+    </div>
+    <button id="hor-play-again" class="hor-btn hor-btn-primary" type="button">New game</button>
+  </section>
+
+  <!-- Guess dialog -->
+  <div id="hor-guess-modal" class="hor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="hor-guess-name">
+    <div class="hor-modal-card hor-guess-card">
+      <div class="hor-modal-head">
+        <span id="hor-guess-pos" class="hor-guess-pos">A1</span>
+        <button id="hor-guess-close" class="hor-modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="hor-guess-profile">
+        <span id="hor-guess-emoji" class="hor-guess-emoji" aria-hidden="true"></span>
+        <h2 id="hor-guess-name" class="hor-guess-name"></h2>
+        <span id="hor-guess-job" class="hor-guess-job"></span>
+      </div>
+      <p id="hor-guess-feedback" class="hor-guess-feedback" hidden aria-live="polite"></p>
+      <div class="hor-guess-actions">
+        <button id="hor-pick-human" class="hor-btn hor-btn-human" type="button">Human</button>
+        <button id="hor-pick-robot" class="hor-btn hor-btn-robot" type="button">Robot</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inspect glossary dialog -->
+  <div id="hor-inspect-modal" class="hor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="hor-inspect-title">
+    <div class="hor-modal-card">
+      <div class="hor-modal-head">
+        <h2 id="hor-inspect-title">Clue Inspector</h2>
+        <button id="hor-inspect-close" class="hor-modal-close" type="button" aria-label="Close inspector">&times;</button>
+      </div>
+      <p id="hor-inspect-clue" class="hor-inspect-clue"></p>
+      <div id="hor-inspect-terms" class="hor-inspect-terms"></div>
+      <button id="hor-inspect-done" class="hor-btn hor-btn-primary" type="button">Close</button>
+    </div>
+  </div>
+
+  <!-- Rules modal -->
+  <div id="hor-rules-modal" class="hor-modal" hidden role="dialog" aria-modal="true" aria-labelledby="hor-rules-title">
+    <div class="hor-modal-card">
+      <div class="hor-modal-head">
+        <h2 id="hor-rules-title">Human or Robot! Rules</h2>
+        <button id="hor-rules-close" class="hor-modal-close" type="button" aria-label="Close rules">&times;</button>
+      </div>
+      <ul class="hor-rules">
+        <li><strong>Everyone is either a Human or a Robot.</strong> Everyone tells the truth &mdash; even robots.</li>
+        <li><strong>Jobs don&rsquo;t decide:</strong> Professions never reveal role unless clues prove it.</li>
+        <li><strong>Alphabetical grid:</strong> Names start with distinct letters, ordered left to right from <strong>A1</strong> to <strong>D5</strong>.</li>
+        <li><strong>No guessing:</strong> Every move must be logically proven from revealed clues. Tap a card to guess <strong>Human</strong> or <strong>Robot</strong>.</li>
+        <li><strong>Neighbors &amp; lines:</strong> Neighbors include diagonals (up to 8). <em>Connected</em> means orthogonal adjacency strictly within the referenced group (1 person counts as connected).</li>
+        <li><strong>Between / All / Both:</strong> <em>Between</em> excludes endpoints. <em>All</em> guarantees at least 1. <em>Both</em> means exactly 2. <em>Edges</em> are the 14 perimeter cards (including corners).</li>
+        <li><strong>Helpers:</strong> Tap a card&rsquo;s top-right corner to add a color tag. Tap a clue to dim it, or double-tap to bounce referenced cards. Use <strong>Inspect</strong> to check terminology on any revealed card.</li>
+      </ul>
+      <button id="hor-rules-done" class="hor-btn hor-btn-primary" type="button">Got it</button>
+    </div>
+  </div>
+</div>
+{{end}}

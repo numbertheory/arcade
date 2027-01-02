@@ -6,7 +6,7 @@ Context and conventions for working on this repository.
 
 Arcade is a minimal, self-hosted browser game hub for a homelab network. Computers and phones on the local network connect to browse and play self-contained single-page web games.
 
-Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checkers`, playable), **Four Across** (`/games/four-across`, playable), **Five-to-Die** (`/games/five-to-die`, playable), **Minesweeper** (`/games/minesweeper`, playable), and **Sea Battle** (`/games/sea-battle`, playable).
+Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checkers`, playable), **Four Across** (`/games/four-across`, playable), **Five-to-Die** (`/games/five-to-die`, playable), **Human or Robot!** (`/games/human-or-robot`, playable, requires PostgreSQL), **Minesweeper** (`/games/minesweeper`, playable), and **Sea Battle** (`/games/sea-battle`, playable).
 
 ## Constraints & Principles
 
@@ -18,8 +18,10 @@ Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checker
 
 ## Architecture & Key Files
 
-- `go.mod` — Module `arcade`, Go 1.27, zero dependencies.
-- `main.go` — HTTP server entrypoint with graceful shutdown (`SIGINT`/`SIGTERM`), timeouts, and `PORT` env var handling (default port is `3000`).
+- `go.mod` — Module `arcade`, Go 1.27, single direct dependency (`github.com/jackc/pgx/v5/stdlib` for PostgreSQL).
+- `main.go` — HTTP server entrypoint with graceful shutdown (`SIGINT`/`SIGTERM`), timeouts, `PORT` (default `3000`), and optional `DATABASE_URL` PostgreSQL connection for Human or Robot!.
+- `hor_solver.go` / `hor_store.go` / `hor_http.go` — Human or Robot! clue AST compiler, exact `2^20` validator & deduction solver, PostgreSQL/in-memory stores, and JSON API (`PUT /api/games/human-or-robot/puzzles`, `GET .../random`, `POST .../{id}/check`, `POST .../{id}/hint`, `GET .../glossary`).
+- `scripts/generate-hor-puzzle.sh` & `docs/human-or-robot-prompt.md` — Anti-Gravity puzzle generation prompt and `curl` submission script.
 - `server.go` — `Game` registry (`defaultGames()`), `newServer(games []Game)` router setup, template rendering, security headers middleware, and `//go:embed templates/*.html static/*`.
 - `server_test.go` — HTTP handler tests using `httptest` (includes `assertNoExternalLinks`, 404/405 checks, static assets, `/healthz`, empty state).
 - `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `2048.html` (2048 game UI), `checkers.html` (Checkers game UI), `four-across.html` (Four Across game UI), `five-to-die.html` (Five-to-Die game UI), `minesweeper.html` (Minesweeper game UI), `sea-battle.html` (Sea Battle game UI).
@@ -34,6 +36,7 @@ Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checker
 - `GET /games/2048` — Playable 2048 single-page game.
 - `GET /games/checkers` — Playable Checkers single-page game.
 - `GET /games/four-across` — Playable Four Across single-page game.
+- `GET /games/human-or-robot` — Playable Human or Robot! single-page game (backed by PostgreSQL API under `/api/games/human-or-robot/`).
 - `GET /games/five-to-die` — Playable Five-to-Die single-page game.
 - `GET /games/minesweeper` — Playable Minesweeper single-page game.
 - `GET /games/sea-battle` — Playable Sea Battle single-page game.
