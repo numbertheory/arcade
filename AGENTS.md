@@ -6,7 +6,7 @@ Context and conventions for working on this repository.
 
 Arcade is a minimal, self-hosted browser game hub for a homelab network. Computers and phones on the local network connect to browse and play self-contained single-page web games.
 
-Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checkers`, playable), **Four Across** (`/games/four-across`, playable), **Five-to-Die** (`/games/five-to-die`, playable), and **Minesweeper** (`/games/minesweeper`, playable).
+Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checkers`, playable), **Four Across** (`/games/four-across`, playable), **Five-to-Die** (`/games/five-to-die`, playable), **Minesweeper** (`/games/minesweeper`, playable), and **Sea Battle** (`/games/sea-battle`, playable).
 
 ## Constraints & Principles
 
@@ -22,8 +22,8 @@ Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checker
 - `main.go` — HTTP server entrypoint with graceful shutdown (`SIGINT`/`SIGTERM`), timeouts, and `PORT` env var handling (default port is `3000`).
 - `server.go` — `Game` registry (`defaultGames()`), `newServer(games []Game)` router setup, template rendering, security headers middleware, and `//go:embed templates/*.html static/*`.
 - `server_test.go` — HTTP handler tests using `httptest` (includes `assertNoExternalLinks`, 404/405 checks, static assets, `/healthz`, empty state).
-- `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `2048.html` (2048 game UI), `checkers.html` (Checkers game UI), `four-across.html` (Four Across game UI), `five-to-die.html` (Five-to-Die game UI), `minesweeper.html` (Minesweeper game UI).
-- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `2048.css` / `2048.js` (classic tan 2048 palette, swipe/keyboard controls, tile animations, and `localStorage` persistence), `checkers.css` / `checkers.js` (Checkers tabletop palette, forced/chain jumps, board flipping, strong alpha-beta CPU, and `localStorage` persistence), `four-across.css` / `four-across.js` (Four Across tabletop palette, drop animation, strong bitboard alpha-beta CPU, and `localStorage` persistence), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, two-player scorecard vs. expectimax CPU, and `localStorage` persistence), `minesweeper.css` / `minesweeper.js` (modern slate/teal Minesweeper, preset & custom sizes, first-click safety, chord/flag controls, and local best times).
+- `templates/` — `layout.html` (base shell, inline pre-paint theme script, header + toggle, optional `head` block), `index.html` (game list), `game.html` (stub page), `2048.html` (2048 game UI), `checkers.html` (Checkers game UI), `four-across.html` (Four Across game UI), `five-to-die.html` (Five-to-Die game UI), `minesweeper.html` (Minesweeper game UI), `sea-battle.html` (Sea Battle game UI).
+- `static/` — `style.css` (CSS custom properties for light/dark themes, responsive grid), `theme.js` (theme toggle behavior), `2048.css` / `2048.js` (classic tan 2048 palette, swipe/keyboard controls, tile animations, and `localStorage` persistence), `checkers.css` / `checkers.js` (Checkers tabletop palette, forced/chain jumps, board flipping, strong alpha-beta CPU, and `localStorage` persistence), `four-across.css` / `four-across.js` (Four Across tabletop palette, drop animation, strong bitboard alpha-beta CPU, and `localStorage` persistence), `five-to-die.css` / `five-to-die.js` (Five-to-Die tabletop palette, rules, dice field animation, two-player scorecard vs. expectimax CPU, and `localStorage` persistence), `minesweeper.css` / `minesweeper.js` (modern slate/teal Minesweeper, preset & custom sizes, first-click safety, chord/flag controls, and local best times), `sea-battle.css` / `sea-battle.js` (nautical chart-table Sea Battle, manual/random fleet placement, hunt-and-target probability CPU, and local record).
 - `Dockerfile` — Multi-stage build (`golang:1.27-alpine` → `alpine:3.21`), non-root `arcade` user, `PORT=3000`, `HEALTHCHECK` against `/healthz`.
 - `compose.yaml` — Docker Compose config exposing `${ARCADE_PORT:-3000}:3000` with `PORT=3000`.
 - `README.md` — User-facing quick start and overview.
@@ -36,6 +36,7 @@ Current games: **2048** (`/games/2048`, playable), **Checkers** (`/games/checker
 - `GET /games/four-across` — Playable Four Across single-page game.
 - `GET /games/five-to-die` — Playable Five-to-Die single-page game.
 - `GET /games/minesweeper` — Playable Minesweeper single-page game.
+- `GET /games/sea-battle` — Playable Sea Battle single-page game.
 - `GET /games/{slug}` — Stub page for unimplemented games registered in `defaultGames()`; 404 for unknown slugs.
 - `GET /static/` — Embedded static assets served via `http.FileServerFS`.
 - `GET /healthz` — Returns `200 OK` with `ok\n` (used by Docker healthcheck).
